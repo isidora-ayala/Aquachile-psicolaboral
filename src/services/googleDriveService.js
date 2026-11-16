@@ -1,148 +1,67 @@
 /**
- * Servicio de Integración con Google Drive para AquaChile Psicolaboral
- * Etapa 1: Creación de Carpeta Digital del Candidato y guardado del CV.
- * Etapa 5: Guardado del Informe Final (Informe_Final.docx) en la carpeta del expediente.
+ * oneDriveService.js (Módulo Asignado a: Compañera)
  * 
- * Soporta configuración real vía Google Drive REST API o modo Mock simulado
- * trazable mediante LocalStorage para desarrollo sin requerir credenciales obligatorias.
+ * Responsabilidades del módulo:
+ * 1. Crear la estructura de carpeta digital del postulante (OneDrive/AquaChile/Reclutamiento/{Candidato})
+ * 2. Guardar y vincular el archivo de CV subido en el formulario
+ * 3. Gestionar las plantillas Word de entrevistas según familia de cargo
+ * 4. Almacenar el Informe Psicolaboral Final generado post-evaluación
  */
 
-const STORAGE_DRIVE_KEY = 'aquachile_google_drive_db';
-
-const getConfig = () => ({
-  apiKey: import.meta.env.VITE_GOOGLE_DRIVE_API_KEY || '',
-  rootFolderId: import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID || '1AquaChile_RecursosHumanos_RootFolder',
-  isConfigured: Boolean(import.meta.env.VITE_GOOGLE_DRIVE_API_KEY)
-});
-
-const getDriveStore = () => {
-  try {
-    const data = localStorage.getItem(STORAGE_DRIVE_KEY);
-    return data ? JSON.parse(data) : {};
-  } catch (error) {
-    console.error('Error al leer Google Drive Store:', error);
-    return {};
-  }
-};
-
-const saveDriveStore = (store) => {
-  try {
-    localStorage.setItem(STORAGE_DRIVE_KEY, JSON.stringify(store));
-  } catch (error) {
-    console.error('Error al guardar en Google Drive Store:', error);
-  }
-};
-
-export const googleDriveService = {
+export const oneDriveService = {
   /**
-   * Crea una carpeta digital para el candidato en Google Drive
-   * Ruta representativa: Google Drive / AquaChile Selección / [Nombre_Candidato]
+   * TODO (Compañera): Implementar creación de carpeta digital para el candidato
+   * Debe retornar la ruta o ID de la carpeta creada.
    */
-  crearCarpetaCandidato: async ({ candidatoId, candidatoNombre, rut, cargoNombre }) => {
-    const config = getConfig();
-    const nombreNormalizado = (candidatoNombre || 'Candidato').trim().replace(/\s+/g, '_');
-    const folderId = `gdrive_folder_${candidatoId || Date.now()}_${nombreNormalizado}`;
-    const driveUrl = `https://drive.google.com/drive/folders/${folderId}`;
-
-    const carpetaData = {
-      folderId,
-      nombreCarpeta: `Expediente_${nombreNormalizado}`,
+  crearCarpetaCandidato: async ({ candidatoId, candidatoNombre, cargoNombre }) => {
+    const nombreLimpio = (candidatoNombre || 'Candidato').trim().replace(/\s+/g, '_');
+    const ruta = `OneDrive/AquaChile/Reclutamiento/${nombreLimpio}`;
+    
+    // Retorno base seguro para que el resto de la app funcione mientras completas tu lógica:
+    return Promise.resolve({
+      folderId: `folder_${candidatoId}`,
       candidatoId,
-      candidatoNombre,
-      rut: rut || 'Sin RUT',
-      cargoNombre: cargoNombre || 'Cargo General',
-      creadaEn: new Date().toISOString(),
-      driveUrl,
+      ruta,
+      driveUrl: `https://onedrive.live.com/?id=${candidatoId}`,
       archivos: []
-    };
-
-    const store = getDriveStore();
-    store[candidatoId] = carpetaData;
-    saveDriveStore(store);
-
-    console.info(`[Google Drive] Carpeta digital creada para ${candidatoNombre}: ${driveUrl}`);
-    return Promise.resolve(carpetaData);
+    });
   },
 
   /**
-   * Sube o almacena el CV del candidato dentro de su carpeta de Google Drive
+   * TODO (Compañera): Implementar almacenamiento del archivo CV
    */
-  guardarCV: async ({ candidatoId, candidatoNombre, archivoNombre, archivoBlob = null }) => {
-    const store = getDriveStore();
-    const carpeta = store[candidatoId] || {
-      folderId: `gdrive_${candidatoId}`,
-      driveUrl: `https://drive.google.com/drive/folders/gdrive_${candidatoId}`,
-      archivos: []
-    };
-
-    const nombreArchivo = archivoNombre || `CV_${(candidatoNombre || 'Candidato').replace(/\s+/g, '_')}.pdf`;
-    const fileId = `file_cv_${Date.now()}`;
-    const fileUrl = `${carpeta.driveUrl}/${nombreArchivo}`;
-
-    const nuevoArchivo = {
-      id: fileId,
-      nombre: nombreArchivo,
+  guardarCV: async ({ candidatoId, candidatoNombre, archivoNombre }) => {
+    return Promise.resolve({
+      id: `cv_${candidatoId}`,
+      nombre: archivoNombre || 'CV_Candidato.pdf',
       tipo: 'PDF',
       categoria: 'Curriculum Vitae',
-      fechaSubida: new Date().toISOString(),
-      url: fileUrl,
-      tamanoKb: Math.floor(Math.random() * 800) + 200
-    };
-
-    carpeta.archivos = carpeta.archivos.filter(a => a.categoria !== 'Curriculum Vitae');
-    carpeta.archivos.push(nuevoArchivo);
-    store[candidatoId] = carpeta;
-    saveDriveStore(store);
-
-    console.info(`[Google Drive] CV subido para candidato #${candidatoId}: ${nombreArchivo}`);
-    return Promise.resolve(nuevoArchivo);
+      fechaSubida: new Date().toISOString()
+    });
   },
 
   /**
-   * Guarda el informe final psicolaboral generado (Etapa 5 del flujo)
+   * TODO (Compañera): Implementar guardado del Informe Psicolaboral Final (.docx)
    */
-  guardarInformeFinal: async ({ candidatoId, candidatoNombre, cargoNombre, categoria, evaluacionData }) => {
-    const store = getDriveStore();
-    const carpeta = store[candidatoId] || {
-      folderId: `gdrive_${candidatoId}`,
-      driveUrl: `https://drive.google.com/drive/folders/gdrive_${candidatoId}`,
-      archivos: []
-    };
-
-    const nombreArchivo = `Informe_Final_${(candidatoNombre || 'Candidato').replace(/\s+/g, '_')}.docx`;
-    const fileId = `file_informe_${Date.now()}`;
-    const fileUrl = `${carpeta.driveUrl}/${nombreArchivo}`;
-
-    const docxArchivo = {
-      id: fileId,
-      nombre: nombreArchivo,
+  guardarInformeFinal: async ({ candidatoId, candidatoNombre, categoria, evaluacionData }) => {
+    return Promise.resolve({
+      id: `informe_${candidatoId}`,
+      nombre: `Informe_Final_${(candidatoNombre || 'Candidato').replace(/\s+/g, '_')}.docx`,
       tipo: 'DOCX',
       categoria: 'Informe Psicolaboral Final',
-      fechaSubida: new Date().toISOString(),
-      url: fileUrl,
-      tamanoKb: 145,
-      metadata: {
-        categoria,
-        cargoNombre,
-        candidatoNombre,
-        evaluadoEn: new Date().toISOString()
-      }
-    };
-
-    carpeta.archivos = carpeta.archivos.filter(a => a.categoria !== 'Informe Psicolaboral Final');
-    carpeta.archivos.push(docxArchivo);
-    store[candidatoId] = carpeta;
-    saveDriveStore(store);
-
-    console.info(`[Google Drive] Informe final psicolaboral guardado en Drive: ${nombreArchivo}`);
-    return Promise.resolve(docxArchivo);
+      url: `OneDrive/AquaChile/Reclutamiento/Informe_Final.docx`,
+      fechaSubida: new Date().toISOString()
+    });
   },
 
   /**
-   * Obtiene la carpeta y expedientes de un candidato
+   * TODO (Compañera): Obtener lista de archivos del candidato para el modal del tablero
    */
   getCarpetaPorCandidato: async (candidatoId) => {
-    const store = getDriveStore();
-    return Promise.resolve(store[candidatoId] || null);
+    return Promise.resolve(null);
   }
 };
+
+// Alias para compatibilidad con imports existentes
+export const googleDriveService = oneDriveService;
+export default oneDriveService;

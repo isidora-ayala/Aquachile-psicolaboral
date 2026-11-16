@@ -39,7 +39,8 @@ export const calcularResumen = () => {
     const pendientes = solicitudes.filter(s => s.estado === 'Pendiente').length;
     const enProceso = solicitudes.filter(s => s.estado === 'En_Proceso' || s.estado === 'Entrevista_Agendada').length;
     const finalizadas = solicitudes.filter(s => s.estado === 'Finalizada').length;
-    return { totalCandidatos, totalSolicitudes, pendientes, enProceso, finalizadas };
+    const tiempoPromedio = calcularTiempoPromedio();
+    return { totalCandidatos, totalSolicitudes, pendientes, enProceso, finalizadas, tiempoPromedio };
 };
 
 export const calcularPorEstado = () => {
