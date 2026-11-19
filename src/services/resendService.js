@@ -20,9 +20,9 @@ try {
  * Exporta enviarPostulacion() con { data } o { error }
  */
 export async function enviarPostulacion(destinatarioPersonalizado = null) {
-  const correoDestino = destinatarioPersonalizado || 
-    (typeof process !== 'undefined' && process.env?.CORREO_PRUEBA) || 
-    "alexis.mansilla04@gmail.com";
+  const correoDestino = destinatarioPersonalizado ||
+    (typeof process !== 'undefined' && process.env?.CORREO_PRUEBA) ||
+    "benjaminalmo943@gmail.com";
 
   try {
     // Si tenemos el cliente oficial de Resend disponible
@@ -137,7 +137,7 @@ export const resendService = {
 
   // Notificación al analista cuando finaliza la evaluación psicológica
   notificarInformeCompletado: async ({ analistaEmail, candidatoNombre, cargo, resultado, categoria, timingDias, driveLink }) => {
-    const to = analistaEmail || "analista.talento@aquachile.com";
+    const to = analistaEmail || (typeof process !== 'undefined' && process.env?.CORREO_PRUEBA) || "benjaminalmo943@gmail.com";
     const subject = `Informe Psicolaboral Listo: ${candidatoNombre} — ${cargo} (${categoria})`;
     const html = `
       <div style="font-family: sans-serif; max-width: 600px; padding: 20px; border: 1px solid #e1e8ed; border-radius: 8px;">
@@ -158,7 +158,7 @@ export const resendService = {
 
   // Notificación de resumen diario de reuniones
   notificarResumenDiarioGmail: async (payload) => {
-    const to = payload.to || "alexis.mansilla04@gmail.com";
+    const to = payload.to || (typeof process !== 'undefined' && process.env?.CORREO_PRUEBA) || "benjaminalmo943@gmail.com";
     const subject = `Resumen Diario de Evaluaciones AquaChile - ${payload.fecha || new Date().toLocaleDateString()}`;
     const html = `
       <div style="font-family: sans-serif; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
