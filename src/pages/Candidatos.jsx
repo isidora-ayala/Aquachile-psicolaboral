@@ -147,6 +147,7 @@ export default function Candidatos() {
                     <th>Contacto</th>
                     <th>Cargo Postula</th>
                     <th>Familia</th>
+                    <th>Carpeta</th>
                     <th>Exp. (Años)</th>
                     <th>Fecha Registro</th>
                     <th className="text-end">Acciones</th>
@@ -166,6 +167,25 @@ export default function Candidatos() {
                         </span>
                       </td>
                       <td><span className="badge bg-secondary-subtle text-secondary">{c.familiaCargo}</span></td>
+                      <td>
+                        {c.carpetaUrl ? (
+                            <a
+                                href={c.carpetaUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="small text-decoration-none d-inline-flex align-items-center gap-1"
+                                title={c.oneDriveFolder || c.carpetaNombre}
+                            >
+                              <i className="bi bi-folder2-open text-warning" />
+                              <span>{c.carpetaNombre}</span>
+                            </a>
+                        ) : (
+                            <span className="small text-muted">
+      <i className="bi bi-folder me-1" />
+                              {c.carpetaNombre || 'Sin carpeta'}
+    </span>
+                        )}
+                      </td>
                       <td>{c.aniosExperiencia} años</td>
                       <td className="small text-muted">{c.fechaRegistro}</td>
                       <td className="text-end">

@@ -2,6 +2,7 @@ import { mockData } from '../data/mock';
 import { formatDateISO } from '../utils/helpers';
 
 const STORAGE_KEY = 'aquachile_candidatos_db';
+const CARPETAS_STORAGE_KEY = 'aquachile_candidatos_carpetas_db';
 
 // Función para obtener candidatos desde localStorage o inicializar con mockData
 const obtenerCandidatos = () => {
@@ -29,11 +30,26 @@ const guardarCandidatos = (lista) => {
   }
 };
 
+// Leer expediente de carpeta individual guardado por cloudStorageService
+const obtenerExpedienteGuardado = (candidatoId) => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = localStorage.getItem(CARPETAS_STORAGE_KEY);
+    if (!raw) return null;
+    const mapa = JSON.parse(raw);
+    return mapa[candidatoId] || null;
+  } catch (error) {
+    console.error('Error al leer expediente de carpeta del candidato:', error);
+    return null;
+  }
+};
+
 const enriquecerCandidato = (c) => {
   const { cargos, familiasCargo } = mockData;
   const cargo = cargos.find(x => x.id === Number(c.cargoId));
   const familia = cargo ? familiasCargo.find(f => f.id === cargo.familiaCargoId) : null;
   const nombreLimpio = (c.nombre || 'Candidato').replace(/\s+/g, '_');
+  const expediente = obtenerExpedienteGuardado(c.id);
 
   return {
     ...c,
@@ -42,7 +58,10 @@ const enriquecerCandidato = (c) => {
     fechaRegistro: c.creadoEn || formatDateISO(new Date()),
     cvNombre: c.cvNombre || `CV_${nombreLimpio}.pdf`,
     aniosExperiencia: Number(c.aniosExperiencia) || 2,
-    oneDriveFolder: `OneDrive/AquaChile/Reclutamiento/${nombreLimpio}`
+    oneDriveFolder: expediente?.rutaRelativa || `OneDrive/AquaChile/Reclutamiento/${nombreLimpio}`,
+    carpetaNombre: expediente?.folderName || `${c.id}_${nombreLimpio}`,
+    carpetaUrl: expediente?.folderUrl || null,
+    expedienteCloud: expediente || null
   };
 };
 

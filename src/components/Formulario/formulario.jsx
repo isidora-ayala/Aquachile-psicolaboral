@@ -4,6 +4,7 @@ import { solicitudService } from '../../services/solicitudService';
 import { googleDriveService } from '../../services/googleDriveService';
 import { resendService } from '../../services/resendService';
 import { cargos, familiasCargo } from '../../data/mock';
+import { cloudStorageService } from '../../services/cloudStorageService';
 
 function FormularioCandidato({ onSuccess }) {
   const [formData, setFormData] = useState({
@@ -64,6 +65,16 @@ function FormularioCandidato({ onSuccess }) {
         cargoId: Number(formData.cargoId),
         estado: 'Pendiente', // Bandeja de entrada / Solicitudes
         observaciones: 'Postulación ingresada vía Formulario Web'
+      });
+      const nombreFamilia =
+          familias.find(f => f.id === Number(formData.familiaCargoId))?.nombre || 'General';
+
+      const carpetaExpediente = await cloudStorageService.provisionarExpedienteCandidato({
+        candidato: nuevoCandidato,
+        solicitud: nuevaSolicitud,
+        cargoNombre: cargoSeleccionado?.nombre || 'Cargo Operativo',
+        familiaCargo: nombreFamilia,
+        cvFile: formData.cvFile
       });
 
       // 3. Etapa 1: Google Drive Service (Crea Carpeta Digital + Guarda CV)
