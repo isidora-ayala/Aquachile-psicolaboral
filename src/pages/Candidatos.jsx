@@ -189,6 +189,15 @@ export default function Candidatos() {
                       <td>{c.aniosExperiencia} años</td>
                       <td className="small text-muted">{c.fechaRegistro}</td>
                       <td className="text-end">
+                        <a
+                          href={`/cvs/${c.cvNombre || `CV_${(c.nombre || 'Candidato').replace(/\s+/g, '_')}.pdf`}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm btn-outline-danger me-1"
+                          title="Ver Curriculum Vitae en PDF"
+                        >
+                          <i className="bi bi-file-earmark-pdf" /> CV
+                        </a>
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary"

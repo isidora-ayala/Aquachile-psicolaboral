@@ -303,8 +303,25 @@ export default function Evaluacion() {
 
                     <ul className="list-unstyled mb-0 d-flex flex-column gap-2 small">
                       <li className="p-2 border rounded d-flex justify-content-between align-items-center">
-                        <span><i className="bi bi-file-earmark-pdf text-danger me-2" />{informePrevio.cvNombre}</span>
-                        <span className="badge bg-secondary">CV</span>
+                        <a
+                          href={`/cvs/${informePrevio.cvNombre}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-decoration-none text-dark d-flex align-items-center"
+                          title="Clic para ver o descargar el CV"
+                        >
+                          <i className="bi bi-file-earmark-pdf text-danger me-2 fs-6" />
+                          <span className="fw-500">{informePrevio.cvNombre}</span>
+                        </a>
+                        <a
+                          href={`/cvs/${informePrevio.cvNombre}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-xs btn-outline-danger py-0 px-2 small"
+                          style={{ fontSize: '11px' }}
+                        >
+                          <i className="bi bi-eye me-1" /> Ver PDF
+                        </a>
                       </li>
                       <li className="p-2 border rounded d-flex justify-content-between align-items-center">
                         <span><i className="bi bi-file-earmark-code text-info me-2" />ficha_candidato.json</span>
