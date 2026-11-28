@@ -1,11 +1,9 @@
 /**
- * Servicio de Inteligencia Artificial para AquaChile:
- * 1. Ranking y Filtro Inteligente de Candidatos (para evitar 100 entrevistas manuales).
- * 2. Informe Previo a la Entrevista (Briefing Clínico: Quién es, por qué fue elegido y preguntas sugeridas).
- * 3. Asistente Copilot para redacción del informe psicolaboral final.
+ * Servicio de IA de respaldo (heurístico) para AquaChile.
+ * Se usa como fallback cuando no hay conexión a LLM externo.
  */
 
-// Función pura de scoring que calcula compatibilidad del candidato con el cargo
+// Función de scoring heurístico (para fallback)
 export const calcularScoreCandidato = (candidato, cargoNombre = '') => {
   let score = 50; // base 50 puntos
   const razones = [];
@@ -61,10 +59,90 @@ export const calcularScoreCandidato = (candidato, cargoNombre = '') => {
   };
 };
 
+// Función para generar informe previo con lógica heurística
+const generarInformePrevioHeuristico = (candidato, solicitud) => {
+  const scoreInfo = calcularScoreCandidato(candidato, solicitud.cargoNombre);
+  const exp = Number(candidato.aniosExperiencia || 2);
+  const familia = solicitud.familiaCargo || 'Profesional';
+
+  const quienEs = `${candidato.nombre} es un/a postulante registrado/a para la posición de ${solicitud.cargoNombre} en AquaChile. Cuenta con una trayectoria declarada de ${exp} año(s) en funciones del ámbito ${familia}. Datos de contacto verificados: ${candidato.correo || 'No informado'} | ${candidato.telefono || 'No informado'}. Expediente sincronizado en ${solicitud.oneDrivePath || 'OneDrive/AquaChile'}.`;
+
+  const porQueFueElegido = `Fue pre-seleccionado/a con un índice de afinidad IA del ${scoreInfo.score}% (${scoreInfo.recomendacionIA}). Los factores determinantes fueron: ${scoreInfo.razones.join(', ')}. Su perfil destaca entre los postulantes por presentar antecedentes técnicos completos y alta viabilidad para la operación acuícola.`;
+
+  let preguntasSugeridas = [];
+  switch (familia) {
+    case 'Directivo':
+      preguntasSugeridas = [
+        '¿Cómo ha gestionado equipos en situaciones de contingencia operativa o cambios estratégicos?',
+        'Describa su experiencia liderando proyectos con impacto directo en costos, sustentabilidad y clima laboral.'
+      ];
+      break;
+    case 'Técnico':
+      preguntasSugeridas = [
+        '¿Qué experiencia tiene trabajando bajo sistemas de turnos y condiciones climáticas del sur austral?',
+        '¿Cómo asegura en su labor diaria el cumplimiento riguroso de protocolos de seguridad y bioseguridad acuícola?'
+      ];
+      break;
+    case 'Administrativo':
+      preguntasSugeridas = [
+        '¿Qué herramientas de gestión o ERP maneja y cómo organiza sus tareas con múltiples jefaturas?',
+        '¿Cómo aborda situaciones de alta carga documental con plazos estrictos de entrega?'
+      ];
+      break;
+    default:
+      preguntasSugeridas = [
+        '¿Cuál ha sido su mayor desafío técnico en roles similares y qué metodología aplicó para resolverlo?',
+        '¿Por qué le interesa incorporarse específicamente a las operaciones de AquaChile en este cargo?'
+      ];
+      break;
+  }
+
+  return {
+    candidatoNombre: candidato.nombre,
+    cargoNombre: solicitud.cargoNombre,
+    scoreIA: scoreInfo.score,
+    recomendacionIA: scoreInfo.recomendacionIA,
+    quienEs,
+    porQueFueElegido,
+    preguntasSugeridas,
+    cvNombre: candidato.cvNombre || 'CV_Candidato.pdf',
+    oneDrivePath: solicitud.oneDrivePath || `OneDrive/AquaChile/Reclutamiento/${(candidato.nombre || '').replace(/\s+/g, '_')}`
+  };
+};
+
+// Función para generar informe psicolaboral con lógica heurística
+const generarInformePsicolaboralHeuristico = async ({
+  candidatoNombre = 'Candidato',
+  cargoNombre = 'Cargo general',
+  familiaCargo = 'Profesional',
+  notasEntrevista = ''
+}) => {
+  await new Promise(r => setTimeout(r, 400)); // Latencia simulada
+  const texto = (notasEntrevista || '').toLowerCase();
+
+  let categoria = 'RECOMENDADO';
+  if (texto.includes('no cumple') || texto.includes('conflicto') || texto.includes('desmotivad') || texto.includes('falta experiencia')) {
+    categoria = 'NO_RECOMENDADO';
+  } else if (texto.includes('mejora') || texto.includes('capacit') || texto.includes('inducción') || texto.includes('pero')) {
+    categoria = 'RECOMENDADO_CON_OBSERVACIONES';
+  }
+
+  const resultado = `El/La postulante ${candidatoNombre} fue analizado/a para el cargo de ${cargoNombre} (${familiaCargo}). Muestra ajuste competencial sólido al entorno productivo y valores corporativos de AquaChile. ` +
+    (notasEntrevista ? `Puntos destacados observados en la sesión: "${notasEntrevista.trim()}".` : 'Destaca por su disposición operativa, estabilidad laboral y apego a protocolos de la compañía.');
+
+  const observaciones = categoria === 'RECOMENDADO'
+    ? 'Aprobado para contratación. Se recomienda inducción general estándar en planta/unidad correspondiente.'
+    : categoria === 'RECOMENDADO_CON_OBSERVACIONES'
+    ? 'Aprobado con observaciones. Requiere acompañamiento y seguimiento de adaptación técnica durante los primeros 60 días.'
+    : 'No cumple con las competencias requeridas para la vacante en este proceso. Sus antecedentes quedan archivados.';
+
+  return { resultado, observaciones, categoria, fuente: 'heuristico' };
+};
+
 export const iaService = {
   /**
-   * Ordena y clasifica las solicitudes de candidatos agrupados por cargo,
-   * permitiendo al psicólogo aislar a los mejores sin evaluar 100 personas a mano.
+   * Ordena y clasifica las solicitudes de candidatos agrupados por cargo.
+   * Se usa como fallback cuando no hay conexión a LLM externo.
    */
   filtrarYRankearPorCargo: (candidatos, solicitudes, cargoId = null) => {
     let filtrados = [...solicitudes];
@@ -94,64 +172,16 @@ export const iaService = {
   },
 
   /**
-   * Informe Previo a la Entrevista (Briefing IA)
-   * Explica al psicólogo:
-   * 1. Quién es el postulante.
-   * 2. Por qué fue elegido para este cargo específico.
-   * 3. Preguntas clínicas clave sugeridas para la entrevista.
+   * Informe Previo a la Entrevista (Briefing IA).
+   * Se usa como fallback cuando no hay conexión a LLM externo.
    */
   generarInformePrevio: (candidato, solicitud) => {
-    const scoreInfo = calcularScoreCandidato(candidato, solicitud.cargoNombre);
-    const exp = Number(candidato.aniosExperiencia || 2);
-    const familia = solicitud.familiaCargo || 'Profesional';
-
-    const quienEs = `${candidato.nombre} es un/a postulante registrado/a para la posición de ${solicitud.cargoNombre} en AquaChile. Cuenta con una trayectoria declarada de ${exp} año(s) en funciones del ámbito ${familia}. Datos de contacto verificados: ${candidato.correo || 'No informado'} | ${candidato.telefono || 'No informado'}. Expediente sincronizado en ${solicitud.oneDrivePath || 'OneDrive/AquaChile'}.`;
-
-    const porQueFueElegido = `Fue pre-seleccionado/a con un índice de afinidad IA del ${scoreInfo.score}% (${scoreInfo.recomendacionIA}). Los factores determinantes fueron: ${scoreInfo.razones.join(', ')}. Su perfil destaca entre los postulantes por presentar antecedentes técnicos completos y alta viabilidad para la operación acuícola.`;
-
-    let preguntasSugeridas = [];
-    switch (familia) {
-      case 'Directivo':
-        preguntasSugeridas = [
-          '¿Cómo ha gestionado equipos en situaciones de contingencia operativa o cambios estratégicos?',
-          'Describa su experiencia liderando proyectos con impacto directo en costos, sustentabilidad y clima laboral.'
-        ];
-        break;
-      case 'Técnico':
-        preguntasSugeridas = [
-          '¿Qué experiencia tiene trabajando bajo sistemas de turnos y condiciones climáticas del sur austral?',
-          '¿Cómo asegura en su labor diaria el cumplimiento riguroso de protocolos de seguridad y bioseguridad acuícola?'
-        ];
-        break;
-      case 'Administrativo':
-        preguntasSugeridas = [
-          '¿Qué herramientas de gestión o ERP maneja y cómo organiza sus tareas con múltiples jefaturas?',
-          '¿Cómo aborda situaciones de alta carga documental con plazos estrictos de entrega?'
-        ];
-        break;
-      default:
-        preguntasSugeridas = [
-          '¿Cuál ha sido su mayor desafío técnico en roles similares y qué metodología aplicó para resolverlo?',
-          '¿Por qué le interesa incorporarse específicamente a las operaciones de AquaChile en este cargo?'
-        ];
-        break;
-    }
-
-    return {
-      candidatoNombre: candidato.nombre,
-      cargoNombre: solicitud.cargoNombre,
-      scoreIA: scoreInfo.score,
-      recomendacionIA: scoreInfo.recomendacionIA,
-      quienEs,
-      porQueFueElegido,
-      preguntasSugeridas,
-      cvNombre: candidato.cvNombre || 'CV_Candidato.pdf',
-      oneDrivePath: solicitud.oneDrivePath || `OneDrive/AquaChile/Reclutamiento/${(candidato.nombre || '').replace(/\s+/g, '_')}`
-    };
+    return generarInformePrevioHeuristico(candidato, solicitud);
   },
 
   /**
    * Asistente Copilot/LMM: Generación de redacción asistida para el informe final post-entrevista.
+   * Se usa como fallback cuando no hay conexión a LLM externo.
    */
   generarInformePsicolaboral: async ({
     candidatoNombre = 'Candidato',
@@ -159,26 +189,11 @@ export const iaService = {
     familiaCargo = 'Profesional',
     notasEntrevista = ''
   }) => {
-    await new Promise(r => setTimeout(r, 400)); // Latencia simulada
-    const texto = (notasEntrevista || '').toLowerCase();
-
-    let categoria = 'RECOMENDADO';
-    if (texto.includes('no cumple') || texto.includes('conflicto') || texto.includes('desmotivad') || texto.includes('falta experiencia')) {
-      categoria = 'NO_RECOMENDADO';
-    } else if (texto.includes('mejora') || texto.includes('capacit') || texto.includes('inducción') || texto.includes('pero')) {
-      categoria = 'RECOMENDADO_CON_OBSERVACIONES';
-    }
-
-    const resultado = `El/La postulante ${candidatoNombre} fue analizado/a para el cargo de ${cargoNombre} (${familiaCargo}). Muestra ajuste competencial sólido al entorno productivo y valores corporativos de AquaChile. ` +
-      (notasEntrevista ? `Puntos destacados observados en la sesión: "${notasEntrevista.trim()}".` : 'Destaca por su disposición operativa, estabilidad laboral y apego a protocolos de la compañía.');
-
-    const observaciones = categoria === 'RECOMENDADO'
-      ? 'Aprobado para contratación. Se recomienda inducción general estándar en planta/unidad correspondiente.'
-      : categoria === 'RECOMENDADO_CON_OBSERVACIONES'
-      ? 'Aprobado con observaciones. Requiere acompañamiento y seguimiento de adaptación técnica durante los primeros 60 días.'
-      : 'No cumple con las competencias requeridas para la vacante en este proceso. Sus antecedentes quedan archivados.';
-
-    return { resultado, observaciones, categoria, fuente: 'Copilot-LMM' };
+    return generarInformePsicolaboralHeuristico({
+      candidatoNombre,
+      cargoNombre,
+      familiaCargo,
+      notasEntrevista
+    });
   }
 };
-
