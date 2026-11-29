@@ -1,167 +1,171 @@
-# AquaChile | DSY1104 Desarrollo FullStack II
+# AquaChile | Sistema de Evaluación Psicolaboral (DSY1104 Full Stack II)
 
-## Descripción de AquaChile
-El área de reclutamiento y selección de AquaChile realiza evaluaciones psicolaborales de candidatos, pero el proceso depende en gran parte de tareas manuales y repetitivas que consumen tiempo y aumentan el riesgo de errores.
+## Descripción del Proyecto
+El área de reclutamiento y selección de **AquaChile** realiza evaluaciones psicolaborales de candidatos. Anteriormente, el proceso dependía de tareas manuales repetitivas (recepción de CVs, creación de carpetas, traspaso de transcripciones y redacción de informes).
 
----
-
-## Situación actual
-Un analista solicita la evaluación por Microsoft Forms (nombre del candidato, email, teléfono, familia de cargo, cargo y CV), luego el psicólogo debe hacer a mano:
-* Descargar el CV, crear una carpeta en OneDrive y subir las plantillas según el cargo de familia.
-* Entrevistar al candidato, tomar apuntes y generar la transcripción.
-* Subir los archivos a Copilot, copiar y pegar el resultado en el Excel del informe, revisarlo y enviarlo por correo.
-
----
-
-## Problemas principales
-1. **Gestión manual inicial:** Crear carpetas y copiar plantillas para cada candidato.
-2. **Traspaso manual de información:** Copiar el análisis de Copilot al Excel.
-3. **Entrevistas poco estandarizadas:** No hay apoyo para profundizar durante la conversación.
-
----
-
-## Consecuencias
-Más tiempo operativo, riesgo de errores, psicólogos dedicados a tareas administrativas y resultados poco consistentes entre entrevistas.
-
----
-
-## Solución propuesta
-Automatizar el proceso completo con Forms, Power Automate, OneDrive/SharePoint y Copilot en tres etapas: Creación automática de carpeta y documentos, traspaso automático del análisis al informe y un asistente de Copilot para las entrevistas.
+Esta plataforma **Full Stack** digitaliza y centraliza el flujo completo:
+1. **Portal Público de Ofertas (`/portal`):** Los postulantes buscan ofertas activas, revisan detalles y envían su postulación adjuntando su CV (`PDF`, `DOC` o `DOCX`), el cual se almacena en una **carpeta/bucket privado** en Supabase Storage.
+2. **Gestión Interna con Roles (JWT):** Analistas, Evaluadores y Administradores acceden a un panel protegido para publicar/pausar ofertas, revisar postulaciones, descargar CVs privados, gestionar candidatos/solicitudes y agendar entrevistas.
+3. **Asistente IA con Revisión Humana Obligatoria:** Apoyo para estructurar preguntas de entrevista y generar borradores de informe psicolaboral, mostrando explícitamente los **criterios utilizados**, **limitaciones** y bloqueando el cierre de evaluación si no se confirma la **revisión humana**.
 
 ---
 
 ## Equipo
-| Nombre | Github | Rol |
+| Nombre | GitHub | Área Principal |
 | :--- | :--- | :--- |
-| **Isidora Ayala** (Desarrolladora FullStack) | [isidora-ayala](https://github.com/isidora-ayala) | Frontend |
-| **Álvaro Oyarzun** (Desarrollador FullStack) | [Majelss](https://github.com/Majelss) | Base de datos |
-| **Benjamin Almonacid** (Desarrollador FullStack) | [benjamin-almonacid](https://github.com/benjamin-almonacid) | Backend |
+| **Isidora Ayala** | [isidora-ayala](https://github.com/isidora-ayala) | Frontend, Portal Público y Gestión Documental / Drive |
+| **Álvaro Oyarzun** | [Majelss](https://github.com/Majelss) | Base de datos y Módulo de Calendario / Agendamiento |
+| **Benjamín Almonacid** | [benjamin-almonacid](https://github.com/benjamin-almonacid) | Backend Monolítico, Supabase/Prisma, JWT, IA e Integración |
 
 ---
 
-## Tecnologías Trabajadas
-| Nombre tecnología | Versión |
-| :--- | :--- |
-| **HTML** | 5 |
-| **CSS (Bootstrap)** | 5.3.8 |
-| **JavaScript (React)** | 19.2.8 |
-| **Persistencia Local (LocalStorage)** | HTML5 Web Storage |
-| **React Router DOM** | 7.18.4 |
-| **Vitest** | 5.0.5 |
-| **Vite** | 8.2.2 |
-| **React Testing Library** | 16.3.3 |
-| **User Event (@testing-library/user-event)** | 14.6.1 |
-| **Bootstrap Icons** | 1.13.1 |
-| **JSDOM** | 30.1.3 |
-| **Recharts** | 3.10.1 |
+## Stack Tecnológico
+
+### Frontend
+| Tecnología | Versión | Uso |
+| :--- | :--- | :--- |
+| **React** | `^19.2.8` | Interfaz de usuario |
+| **React Router DOM** | `^7.18.4` | Enrutamiento público y protegido por roles |
+| **Bootstrap + Bootstrap Icons** | `^5.3.8` / `^1.13.1` | Estilos y componentes responsivos |
+| **Recharts** | `^3.10.1` | Gráficos del Dashboard |
+| **React Toastify** | `^11.1.0` | Notificaciones |
+| **Resend** | `^6.39.0` | Notificaciones por correo |
+| **Vite** | `^8.2.2` | Bundler y proxy `/api` → `http://localhost:4000` |
+| **Vitest + RTL + User Event** | `^5.0.5` / `^16.3.3` | Pruebas unitarias y funcionales de UI |
+
+### Backend & Base de Datos
+| Tecnología | Versión | Uso |
+| :--- | :--- | :--- |
+| **Node.js + Express** | `^4.21.2` | API REST monolítica |
+| **Prisma ORM** | `^5.22.0` | Modelado y acceso a PostgreSQL (8 tablas) |
+| **Supabase (PostgreSQL + Storage)** | `^2.49.1` | Base de datos en la nube y bucket privado `cvs` |
+| **JSON Web Token + bcryptjs** | `^9.0.2` / `^2.4.3` | Autenticación JWT con roles y revocación en logout |
+| **Multer + Zod + Helmet** | `^1.4.5` / `^3.24.2` / `^8.0.0` | Subida de CVs, validación de esquemas y seguridad HTTP |
+| **Swagger UI Express** | `^5.0.1` | Documentación OpenAPI 3.0 en `/api-docs` |
+| **Vitest + Supertest + Coverage v8** | `^2.1.8` / `^7.0.0` | Pruebas de integración API y cobertura |
 
 ---
 
-# 🚀 Guía de Ejecución del Proyecto (README de Ejecución)
+## Estructura del Proyecto
 
-Esta sección contiene las instrucciones paso a paso para clonar, instalar, verificar herramientas y ejecutar la aplicación web en un entorno local.
-
-### 1. Verificación de Herramientas Previas
-Antes de comenzar, asegúrate de tener instaladas las siguientes herramientas en tu sistema operativo:
-* **Node.js**: Versión `v18.0.0` o superior (se verifica con `node -v`).
-* **npm**: Gestor de paquetes incluido con Node.js (se verifica con `npm -v`).
-* **Git**: Control de versiones (se verifica con `git --version`).
-* **Navegador Web**: Google Chrome, Mozilla Firefox, Microsoft Edge o compatible.
-
----
-
-### 2. Instalación del Proyecto
-
-1. Clonar el repositorio oficial desde GitHub:
-   ```bash
-   git clone https://github.com/isidora-ayala/Aquachile-psicolaboral.git
-   ```
-
-2. Entrar al directorio del proyecto:
-   ```bash
-   cd Aquachile-psicolaboral
-   ```
-
-3. Cambiar a la rama de desarrollo:
-   ```bash
-   git checkout login-dashboard
-   ```
-
-4. Instalar todos los paquetes y dependencias requeridas:
-   ```bash
-   npm install
-   ```
+```text
+Aquachile-psicolaboral-main/
+├── backend/
+│   ├── prisma/
+│   │   ├── schema.prisma        # Modelo relacional (8 tablas)
+│   │   └── seed.js              # Datos iniciales (usuarios, cargos, ofertas, candidatos)
+│   ├── src/
+│   │   ├── config/              # Prisma singleton y especificación Swagger
+│   │   ├── middleware/          # Auth JWT/roles y manejo centralizado de errores
+│   │   ├── routes/              # auth, ofertas, postulaciones, candidatos, solicitudes, evaluaciones
+│   │   ├── services/            # storageService (Supabase/local) e iaBackendService
+│   │   ├── app.js               # Configuración Express
+│   │   └── server.js            # Arranque del servidor (puerto 4000)
+│   ├── tests/api.test.js        # Suite de pruebas API con Supertest
+│   ├── .env.example             # Plantilla de variables de entorno
+│   └── package.json
+├── public/cvs/                  # CVs PDF de demostración
+├── src/
+│   ├── components/              # Sidebar, ProtectedRoute, LoginForm, etc.
+│   ├── context/AuthContext.jsx  # Estado de sesión JWT y roles
+│   ├── pages/                   # PortalOfertas, DetalleOferta, AdminOfertas, Dashboard, Evaluacion, etc.
+│   ├── services/apiClient.js    # Cliente HTTP hacia el backend
+│   ├── App.test.jsx             # Pruebas unitarias y de navegación
+│   └── PortalYFlujo.test.jsx    # Pruebas RTL de portal, postulación y gestión de ofertas
+├── vite.config.js               # Proxy /api y /api-docs hacia localhost:4000
+└── package.json
+```
 
 ---
 
-### 3. Puesta en Marcha (Entorno de Desarrollo)
+## Guía de Instalación y Ejecución Local
 
-Para levantar el servidor de desarrollo con Vite:
+### 1. Requisitos Previos
+* **Node.js** `v18+` (`node -v`) y **npm** (`npm -v`)
+* **Git** (`git --version`)
+* Archivo `backend/.env` con las credenciales de **Supabase** (solicitar al equipo por canal privado; nunca subir a GitHub).
+
+### 2. Clonar e Instalar Dependencias
+```bash
+git clone https://github.com/isidora-ayala/Aquachile-psicolaboral.git
+cd Aquachile-psicolaboral
+```
+
+Instalar dependencias del **Frontend** y del **Backend**:
+```bash
+npm install
+npm --prefix backend install
+```
+
+### 3. Configurar Variables de Entorno del Backend
+Copia la plantilla `backend/.env.example` a `backend/.env` y completa los valores reales de Supabase y JWT:
+```bash
+cp backend/.env.example backend/.env
+```
+Variables requeridas en `backend/.env`:
+* `PORT=4000`
+* `FRONTEND_URL=http://localhost:5173`
+* `DATABASE_URL` y `DIRECT_URL` (cadenas de conexión PostgreSQL de Supabase)
+* `JWT_SECRET` y `JWT_EXPIRES_IN=8h`
+* `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_CV_BUCKET=cvs`
+* `GEMINI_API_KEY` *(opcional: si queda vacío, el backend usa respuestas heurísticas estructuradas)*
+
+### 4. Inicializar Base de Datos (Prisma + Supabase)
+> Si ya estás conectado a la base de datos de Supabase del equipo ya poblada, basta con ejecutar `prisma:generate`. Si usas una base nueva:
+```bash
+npm --prefix backend run prisma:generate
+npm --prefix backend run prisma:push
+npm --prefix backend run prisma:seed
+```
+
+### 5. Levantar la Aplicación (2 Terminales)
+
+**Terminal 1 — Backend (Puerto 4000):**
+```bash
+npm --prefix backend run dev
+```
+
+**Terminal 2 — Frontend (Puerto 5173):**
 ```bash
 npm run dev
 ```
 
-El terminal mostrará la URL local:
-```text
-  ➜  Local:   http://localhost:5173/
-```
-Abre esa dirección en tu navegador web para interactuar con la plataforma.
+### 6. Accesos en el Navegador
+* **Portal Público de Ofertas:** `http://localhost:5173/portal`
+* **Inicio de Sesión Interno:** `http://localhost:5173/login`
+* **Documentación Swagger (API):** `http://localhost:4000/api-docs`
+* **Health Check Backend:** `http://localhost:4000/api/health`
 
 ---
 
-### 4. Credenciales de Prueba por Rol (Autenticación)
+## Credenciales de Prueba (Seed en Supabase)
 
-El sistema cuenta con control de acceso por roles (`AuthContext` y `ProtectedRoute`). Puedes iniciar sesión con las siguientes cuentas de prueba:
-
-| Rol | Correo Electrónico | Contraseña | Vistas y Permisos Habilitados |
+| Rol | Correo | Contraseña | Acceso |
 | :--- | :--- | :--- | :--- |
-| **Administrador** | `admin@aquachile.cl` | `1234` | Acceso total: Dashboard, Candidatos, Solicitudes y Evaluaciones. |
-| **Analista** | `analista@aquachile.cl` | `1234` | Gestión de postulación: Dashboard, Lista de Candidatos y Solicitudes. |
-| **Evaluador** | `evaluador@aquachile.cl` | `1234` | Gestión clínica: Dashboard, Solicitudes asignadas y Registro de Evaluaciones. |
-
-> **Nota sobre el Formulario Público:** La ruta `/formulario` es accesible de forma directa sin iniciar sesión para permitir la postulación de nuevos candidatos.
+| **Administrador** | `admin@aquachile-demo.cl` | `AquaChile2026!` | Acceso total al sistema y gestión de ofertas |
+| **Analista** | `analista@aquachile-demo.cl` | `AquaChile2026!` | Dashboard, ofertas, postulaciones, candidatos y solicitudes |
+| **Evaluador** | `evaluador@aquachile-demo.cl` | `AquaChile2026!` | Dashboard, solicitudes asignadas y evaluaciones con IA |
 
 ---
 
-### 5. Verificación de Calidad y Pruebas Unitarias (Vitest)
+## Pruebas Automatizadas y Cobertura
 
-Para verificar que todos los componentes, lógica de negocio, navegación y servicios operen correctamente según las pautas de las **Clases 7 a 9 (Guía Didáctica Duoc UC)**:
-
-Ejecutar la suite de pruebas unitarias:
+### Backend (Vitest + Supertest)
 ```bash
-npm test -- --run
+npm --prefix backend run test:coverage
 ```
+* **Resultado verificado:** `8 passed (8)` — **89.96% de cobertura de líneas**.
 
-#### Cobertura de los 11 Escenarios Verificados (`src/App.test.jsx`):
-1. **Reto Didáctico (Función Pura `normalizarEmail` - Sección 5):**
-   - Normaliza mayúsculas y espacios en blanco (`ANALISTA@AQUACHILE.CL` -> `analista@aquachile.cl`).
-   - Manejo seguro de entradas vacías o nulas.
-2. **Helpers del Dominio AquaChile:**
-   - Formateo de fechas ISO a formato estándar chileno (`formatDateDDMMYYYY`).
-   - Transformación de estados técnicos a etiquetas legibles (`getEstadoLabel`).
-3. **Servicio de Autenticación Asíncrona (`authService`):**
-   - Inicio de sesión exitoso con rol `ANALISTA`.
-   - Rechazo de credenciales inválidas.
-4. **Formulario de Postulación:**
-   - Renderizado del botón accesible de envío (`screen.getByRole`).
-5. **Navegación y Layout (`Sidebar` con `MemoryRouter` y `userEvent` - Secciones 8 a 15 de la Guía):**
-   - **Caso 1 (Estructura):** Valida que renderice el elemento `aside` con la clase `sidebar`.
-   - **Caso 2 (Rutas):** Verifica que los enlaces apunten a los `href` correctos (`/`, `/candidatos`, `/solicitudes`).
-   - **Caso 3 (Ruta Activa):** Comprueba que `NavLink` aplique la clase `active` únicamente a la ruta en la que se encuentra el usuario.
-   - **Caso 4 (Interacción con `userEvent`):** Simula el clic de un usuario real, comprueba que la ruta cambie y que el enlace se marque como activo.
-
-Resultado esperado:
-```text
- Test Files  1 passed (1)
-      Tests  11 passed (11)
+### Frontend (Vitest + React Testing Library + User Event)
+```bash
+npx vitest run
 ```
+* **Resultado verificado:** `2 test files passed`, `17 passed (17)` (`src/App.test.jsx` + `src/PortalYFlujo.test.jsx`).
 
 ---
 
-### 6. Compilación para Producción (Build)
-
-Para comprobar que el proyecto compila de manera óptima sin errores de empaquetado:
+## Build de Producción (Frontend)
 ```bash
 npm run build
 ```
-Los archivos optimizados para despliegue se generarán en la carpeta `dist/`.
+Genera el empaquetado optimizado en `dist/`.
