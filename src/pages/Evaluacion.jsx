@@ -449,6 +449,29 @@ export default function Evaluacion() {
                               placeholder="Observaciones para la jefatura o inducción..."
                           />
                         </div>
+
+                        <div className="col-12">
+                          <div className="alert alert-info mb-2" style={{ fontSize: '0.85rem' }}>
+                            <div className="fw-bold mb-1">
+                              <i className="bi bi-robot me-1" />Criterios y limitaciones del apoyo IA
+                            </div>
+                            <ul className="mb-1 ps-3">
+                              <li><strong>Criterios evaluados:</strong> competencias clave del cargo, años de experiencia declarados y notas de entrevista.</li>
+                              <li><strong>Limitación:</strong> la IA entrega un apoyo orientativo y <strong>no toma decisiones automáticas</strong> de contratación o descarte.</li>
+                            </ul>
+                            <div className="form-check mt-2">
+                              <input
+                                className="form-check-input"
+                                type="checkbox"
+                                id="checkRevisionHumana"
+                                required
+                              />
+                              <label className="form-check-label fw-semibold" htmlFor="checkRevisionHumana">
+                                Confirmo revisión humana obligatoria: he validado este informe psicolaboral con criterio profesional.
+                              </label>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       <div className="mt-4 pt-2 border-top d-flex justify-content-end gap-2">
