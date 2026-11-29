@@ -1,5 +1,6 @@
 import { mockData } from '../data/mock';
 import { formatDateISO } from '../utils/helpers';
+import { apiClient, getStoredToken } from './apiClient';
 
 const STORAGE_KEY = 'aquachile_candidatos_db';
 const CARPETAS_STORAGE_KEY = 'aquachile_candidatos_carpetas_db';
@@ -71,14 +72,47 @@ export const candidatoService = {
     return Promise.resolve(candidatos.map(enriquecerCandidato));
   },
 
-  getById: async (id) => {
+  getAll: async () => {
+    if (getStoredToken()) {
+      try {
+        const list = await apiClient.getCandidatos();
+        return list.map((c) => ({
+          ...c,
+          correo: c.email,
+          aniosExperiencia: c.experienciaAnios ?? 0,
+          perfil: c.resumenPerfil || '',
+          cvNombre: c.cvRutaPrivada ? c.cvRutaPrivada.split('/').pop() : `CV_${(c.nombre || 'Candidato').replace(/\s+/g, '_')}.pdf`,
+        }));
+      } catch {
+        // Fallback a localStorage si el backend no responde
+      }
+    }
     const candidatos = obtenerCandidatos();
-    const c = candidatos.find(x => Number(x.id) === Number(id));
-    if (!c) return Promise.resolve(null);
-    return Promise.resolve(enriquecerCandidato(c));
+    return Promise.resolve(candidatos.map(enriquecerCandidato));
+  },
+
+  getById: async (id) => {
+    const candidatos = await candidatoService.getAll();
+    return candidatos.find((x) => Number(x.id) === Number(id)) || null;
   },
 
   create: async (data) => {
+    if (getStoredToken()) {
+      try {
+        const creado = await apiClient.crearCandidato({
+          nombre: data.nombre,
+          rut: data.rut,
+          email: data.correo || data.email,
+          telefono: data.telefono || '',
+          ciudad: data.ciudad || '',
+          resumenPerfil: data.perfil || data.resumenPerfil || '',
+          experienciaAnios: Number(data.aniosExperiencia || data.experienciaAnios || 0),
+        });
+        return { ...creado, correo: creado.email, aniosExperiencia: creado.experienciaAnios };
+      } catch {
+        // Fallback
+      }
+    }
     const candidatos = obtenerCandidatos();
     const nuevoId = candidatos.length > 0 ? Math.max(...candidatos.map(c => Number(c.id) || 0)) + 1 : 1;
     const nuevo = {
@@ -94,6 +128,20 @@ export const candidatoService = {
   },
 
   update: async (id, data) => {
+    if (getStoredToken()) {
+      try {
+        const act = await apiClient.actualizarCandidato(id, {
+          ...(data.nombre ? { nombre: data.nombre } : {}),
+          ...(data.correo || data.email ? { email: data.correo || data.email } : {}),
+          ...(data.telefono !== undefined ? { telefono: data.telefono } : {}),
+          ...(data.ciudad !== undefined ? { ciudad: data.ciudad } : {}),
+          ...(data.aniosExperiencia !== undefined ? { experienciaAnios: Number(data.aniosExperiencia) } : {}),
+        });
+        return { ...act, correo: act.email, aniosExperiencia: act.experienciaAnios };
+      } catch {
+        // Fallback
+      }
+    }
     const candidatos = obtenerCandidatos();
     const idx = candidatos.findIndex(x => Number(x.id) === Number(id));
     if (idx === -1) return Promise.reject(new Error('Candidato no encontrado'));
@@ -103,6 +151,14 @@ export const candidatoService = {
   },
 
   delete: async (id) => {
+    if (getStoredToken()) {
+      try {
+        await apiClient.eliminarCandidato(id);
+        return true;
+      } catch {
+        // Fallback
+      }
+    }
     const candidatos = obtenerCandidatos();
     const idx = candidatos.findIndex(x => Number(x.id) === Number(id));
     if (idx === -1) return Promise.reject(new Error('Candidato no encontrado'));

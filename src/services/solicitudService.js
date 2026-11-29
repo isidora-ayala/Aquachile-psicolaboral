@@ -1,5 +1,6 @@
 import { mockData } from '../data/mock';
 import { formatDateISO } from '../utils/helpers';
+import { apiClient, getStoredToken } from './apiClient';
 
 const STORAGE_KEY = 'aquachile_solicitudes_db';
 
@@ -117,6 +118,13 @@ export const solicitudService = {
   },
 
   cambiarEstado: async (id, estado) => {
+    if (getStoredToken()) {
+      try {
+        return await apiClient.cambiarEstadoSolicitud(id, estado);
+      } catch {
+        // Fallback
+      }
+    }
     const solicitudes = obtenerSolicitudes();
     const idx = solicitudes.findIndex(x => Number(x.id) === Number(id));
     if (idx === -1) return Promise.reject(new Error('Solicitud no encontrada'));
