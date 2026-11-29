@@ -13,6 +13,14 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
+        '/api': {
+          target: 'http://localhost:4000',
+          changeOrigin: true,
+        },
+        '/api-docs': {
+          target: 'http://localhost:4000',
+          changeOrigin: true,
+        },
         '/resend-api': {
           target: 'https://api.resend.com',
           changeOrigin: true,
@@ -29,6 +37,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: './src/setupTests.js',
+      exclude: ['backend/**', 'node_modules/**'],
     },
   };
 })

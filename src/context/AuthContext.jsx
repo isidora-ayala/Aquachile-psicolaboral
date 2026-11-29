@@ -1,61 +1,118 @@
-﻿import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { usuarios } from '../data/mock';
+﻿import { createContext, useContext, useEffect, useState } from 'react';
+import {
+  apiClient,
+  getStoredToken,
+  getStoredUser,
+  setStoredSession,
+} from '../services/apiClient';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({ children }) {
+  const [usuario, setUsuario] = useState(() => getStoredUser());
+  const [token, setToken] = useState(() => getStoredToken());
+  const [cargando, setCargando] = useState(Boolean(getStoredToken()));
 
   useEffect(() => {
-    setLoading(false);
-  }, []);
-
-  const login = useCallback((email, password) => {
-    const found = usuarios.find(
-      u => u.email === email && u.password === password
-    );
-    if (found) {
-      setUser({
-        nombre: found.nombre,
-        email: found.email,
-        rol: found.rol
-      });
-      return true;
+    let active = true;
+    const currentToken = getStoredToken();
+    if (!currentToken) {
+      setCargando(false);
+      return;
     }
-    return false;
+
+    apiClient
+      .me()
+      .then((res) => {
+        if (!active) return;
+        setUsuario(res.usuario);
+        setStoredSession(currentToken, res.usuario);
+      })
+      .catch(() => {
+        if (!active) return;
+        setToken('');
+        setUsuario(null);
+        setStoredSession('', null);
+      })
+      .finally(() => {
+        if (active) setCargando(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-  }, []);
-
-  const hasRole = useCallback((roles) => {
-    if (!user) return false;
-    const allowed = Array.isArray(roles) ? roles : [roles];
-    return allowed.includes(user.rol);
-  }, [user]);
-
-  const value = {
-    user,
-    login,
-    logout,
-    hasRole,
-    loading,
-    isAuthenticated: !!user
+  const login = async (email, password) => {
+    try {
+      const res = await apiClient.login(email, password);
+      setStoredSession(res.token, res.usuario);
+      setToken(res.token);
+      setUsuario(res.usuario);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
+  const iniciarSesion = async (email, password) => {
+    const res = await apiClient.login(email, password);
+    setStoredSession(res.token, res.usuario);
+    setToken(res.token);
+    setUsuario(res.usuario);
+    return res.usuario;
+  };
+
+  const logout = async () => {
+    try {
+      if (getStoredToken()) {
+        await apiClient.logout();
+      }
+    } catch {
+      // Ignorar si el token ya expiró en servidor
+    } finally {
+      setStoredSession('', null);
+      setToken('');
+      setUsuario(null);
+    }
+  };
+
+  const hasRole = (allowedRoles) => {
+    if (!usuario?.rol) return false;
+    if (Array.isArray(allowedRoles)) {
+      return allowedRoles.includes(usuario.rol);
+    }
+    return usuario.rol === allowedRoles;
+  };
+
+  const estaAutenticado = Boolean(token && usuario);
+
   return (
-    <AuthContext.Provider value={value}>
-      {!loading && children}
+    <AuthContext.Provider
+      value={{
+        user: usuario,
+        usuario,
+        token,
+        isAuthenticated: estaAutenticado,
+        estaAutenticado,
+        loading: cargando,
+        cargando,
+        login,
+        iniciarSesion,
+        logout,
+        cerrarSesion: logout,
+        hasRole,
+      }}
+    >
+      {children}
     </AuthContext.Provider>
   );
-};
+}
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
     throw new Error('useAuth debe usarse dentro de AuthProvider');
   }
-  return context;
-};
+  return ctx;
+}

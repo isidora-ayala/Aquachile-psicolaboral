@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum RolUsuario {
+  ADMIN
+  ANALISTA
+  EVALUADOR
+}
+
+enum ModalidadOferta {
+  PRESENCIAL
+  HIBRIDA
+  REMOTA
+}
+
+enum EstadoPostulacion {
+  RECIBIDA
+  EN_REVISION
+  EN_EVALUACION
+  FINALIZADA
+  DESCARTADA
+}
+
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  nombre       String
+  email        String   @unique
+  passwordHash String
+  rol          RolUsuario @default(ANALISTA)
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  solicitudesAsignadas SolicitudEvaluacion[]    @relation("ResponsableSolicitud")
+  evaluaciones         EvaluacionPsicolaboral[] @relation("EvaluadorAsignado")
+}
+
+model FamiliaCargo {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+
+  cargos Cargo[]
+}
+
+model Cargo {
+  id                Int      @id @default(autoincrement())
+  nombre            String
+  familiaId         Int
+  competenciasClave String[] @default([])
+  descripcion       String   @default("")
+  createdAt         DateTime @default(now())
+
+  familia     FamiliaCargo          @relation(fields: [familiaId], references: [id], onDelete: Restrict)
+  ofertas     OfertaLaboral[]
+  solicitudes SolicitudEvaluacion[]
+
+  @@index([familiaId])
+}
+
+model OfertaLaboral {
+  id               Int             @id @default(autoincrement())
+  cargo            String
+  cargoId          Int?
+  categoria        String
+  ubicacion        String
+  modalidad        ModalidadOferta @default(PRESENCIAL)
+  fechaPublicacion DateTime        @default(now())
+  cupos            Int             @default(1)
+  descripcion      String
+  funciones        String
+  requisitos       String
+  beneficios       String
+  sueldoRango      String
+  publicada        Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  cargoRef      Cargo?        @relation(fields: [cargoId], references: [id], onDelete: SetNull)
+  postulaciones Postulacion[]
+
+  @@index([publicada])
+  @@index([categoria])
+  @@index([cargoId])
+}
+
+model Candidato {
+  id               Int      @id @default(autoincrement())
+  nombre           String
+  rut              String   @unique
+  email            String
+  telefono         String   @default("")
+  ciudad           String   @default("")
+  resumenPerfil    String   @default("")
+  experienciaAnios Int      @default(0)
+  carpetaPrivada   String?
+  cvRutaPrivada    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  postulaciones Postulacion[]
+  solicitudes   SolicitudEvaluacion[]
+
+  @@index([email])
+}
+
+model Postulacion {
+  id               Int               @id @default(autoincrement())
+  ofertaId         Int
+  candidatoId      Int
+  estado           EstadoPostulacion @default(RECIBIDA)
+  carpetaPrivada   String
+  cvNombreArchivo  String
+  cvRutaPrivada    String
+  cvMimeType       String
+  cvTamanoBytes    Int
+  notasPostulacion String            @default("")
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  oferta      OfertaLaboral         @relation(fields: [ofertaId], references: [id], onDelete: Cascade)
+  candidato   Candidato             @relation(fields: [candidatoId], references: [id], onDelete: Cascade)
+  solicitudes SolicitudEvaluacion[]
+
+  @@index([ofertaId])
+  @@index([candidatoId])
+  @@index([estado])
+}
+
+model SolicitudEvaluacion {
+  id             Int      @id @default(autoincrement())
+  candidatoId    Int
+  cargoId        Int
+  postulacionId  Int?
+  responsableId  Int
+  estado         String   @default("Pendiente")
+  fechaSolicitud DateTime @default(now())
+  fechaLimite    DateTime?
+  observaciones  String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  candidato   Candidato               @relation(fields: [candidatoId], references: [id], onDelete: Cascade)
+  cargo       Cargo                   @relation(fields: [cargoId], references: [id], onDelete: Restrict)
+  postulacion Postulacion?            @relation(fields: [postulacionId], references: [id], onDelete: SetNull)
+  responsable Usuario                 @relation("ResponsableSolicitud", fields: [responsableId], references: [id], onDelete: Restrict)
+  evaluacion  EvaluacionPsicolaboral?
+
+  @@index([candidatoId])
+  @@index([cargoId])
+  @@index([postulacionId])
+  @@index([responsableId])
+  @@index([estado])
+}
+
+model EvaluacionPsicolaboral {
+  id                       Int       @id @default(autoincrement())
+  solicitudId              Int       @unique
+  evaluadorId              Int
+  notasEntrevista          String    @default("")
+  transcripcion            String    @default("")
+  informeIA                String    @default("")
+  criteriosIA              String[]  @default([])
+  limitacionesIA           String    @default("La IA entrega apoyo orientativo basado exclusivamente en notas/perfil ingresados. No toma decisiones automáticas y requiere validación obligatoria del profesional evaluador.")
+  revisionHumanaConfirmada Boolean   @default(false)
+  resultadoCategoria       String    @default("Pendiente")
+  puntajeOrientativo       Int?
+  fechaEvaluacion          DateTime?
+  finalizada               Boolean   @default(false)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  solicitud SolicitudEvaluacion @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  evaluador Usuario             @relation("EvaluadorAsignado", fields: [evaluadorId], references: [id], onDelete: Restrict)
+
+  @@index([evaluadorId])
+  @@index([finalizada])
+}

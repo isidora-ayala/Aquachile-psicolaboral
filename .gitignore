@@ -13,7 +13,13 @@ dist-ssr
 *.local
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!backend/.env.example
+coverage
+backend/coverage
+backend/uploads_privados
 push-repo.bat
 
 # Editor directories and files

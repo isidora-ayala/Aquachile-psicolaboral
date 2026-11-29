@@ -87,6 +87,29 @@ export default function Sidebar() {
 
           {hasRole(['ANALISTA', 'ADMIN']) && (
             <NavLink
+              to="/ofertas"
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+              style={({ isActive }) => ({
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '10px',
+                textDecoration: 'none',
+                fontSize: '0.9rem',
+                fontWeight: isActive ? 600 : 500,
+                color: isActive ? '#fff' : 'rgba(255,255,255,0.75)',
+                backgroundColor: isActive ? 'var(--salmon-500)' : 'transparent',
+                transition: 'all 0.2s ease',
+              })}
+            >
+              <i className="bi bi-briefcase-fill" style={{ fontSize: '1.1rem' }} />
+              <span>Ofertas</span>
+            </NavLink>
+          )}
+
+          {hasRole(['ANALISTA', 'ADMIN']) && (
+            <NavLink
               to="/candidatos"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               style={({ isActive }) => ({

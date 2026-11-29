@@ -17,7 +17,7 @@ const handleSubmit = async (e) => {
     setError('');
     setLoading(true);
 
-    const success = login(email, password);
+    const success = await login(email, password);
     if (success) {
       navigate('/');
     } else {

@@ -7,6 +7,9 @@ import Candidatos from './pages/Candidatos';
 import Solicitudes from './pages/Solicitudes';
 import Evaluacion from './pages/Evaluacion';
 import FormularioPage from './pages/FormularioPage';
+import PortalOfertas from './pages/PortalOfertas';
+import DetalleOferta from './pages/DetalleOferta';
+import AdminOfertas from './pages/AdminOfertas';
 import Sidebar from './components/Sidebar';
 
 function FullscreenRoutes() {
@@ -22,6 +25,8 @@ function FullscreenRoutes() {
         path="/formulario"
         element={isAuthenticated ? <Navigate to="/" replace /> : <FormularioPage />}
       />
+      <Route path="/portal" element={<PortalOfertas />} />
+      <Route path="/portal/oferta/:id" element={<DetalleOferta />} />
     </Routes>
   );
 }
@@ -34,6 +39,14 @@ function LayoutRoutes() {
         element={
           <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'ADMIN']}>
             <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ofertas"
+        element={
+          <ProtectedRoute allowedRoles={['ANALISTA', 'ADMIN']}>
+            <AdminOfertas />
           </ProtectedRoute>
         }
       />
@@ -70,8 +83,8 @@ function AppContent() {
   const location = useLocation();
 
   // Rutas fullscreen (sin sidebar ni contenedor principal)
-  const fullscreenPaths = ['/login', '/formulario'];
-  const isFullscreen = fullscreenPaths.includes(location.pathname);
+  const fullscreenPaths = ['/login', '/formulario', '/portal'];
+  const isFullscreen = fullscreenPaths.some((p) => location.pathname.startsWith(p));
 
   if (isFullscreen) {
     return <FullscreenRoutes />;
