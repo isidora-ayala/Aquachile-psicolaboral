@@ -52,7 +52,7 @@ const handleSubmit = async (e) => {
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="email"
-              placeholder="analista@aquachile.cl"
+              placeholder="analista@aquachile-demo.cl"
               disabled={loading}
             />
             <div className="invalid-feedback">Ingrese un correo válido</div>
@@ -68,7 +68,7 @@ const handleSubmit = async (e) => {
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-              placeholder="1234"
+              placeholder="AquaChile2026!"
               disabled={loading}
             />
             <div className="invalid-feedback">Ingrese su contraseña</div>
@@ -88,9 +88,9 @@ const handleSubmit = async (e) => {
 
         <div className="mt-4 p-3 text-center" style={{ background: 'var(--gray-50)', borderRadius: 'var(--radius)' }}>
           <small className="text-muted d-block">Credenciales de prueba:</small>
-          <small className="text-muted d-block">analista@aquachile.cl / 1234</small>
-          <small className="text-muted d-block">evaluador@aquachile.cl / 1234</small>
-          <small className="text-muted d-block">admin@aquachile.cl / 1234</small>
+          <small className="text-muted d-block">analista@aquachile-demo.cl / AquaChile2026!</small>
+          <small className="text-muted d-block">evaluador@aquachile-demo.cl / AquaChile2026!</small>
+          <small className="text-muted d-block">admin@aquachile-demo.cl / AquaChile2026!</small>
         </div>
       </div>
     </div>
