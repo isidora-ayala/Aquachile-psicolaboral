@@ -9,6 +9,7 @@ import { cloudStorageService } from '../../services/cloudStorageService';
 function FormularioCandidato({ onSuccess }) {
   const [formData, setFormData] = useState({
     nombre: '',
+    rut: '',
     correo: '',
     telefono: '',
     familiaCargoId: '',
@@ -52,6 +53,7 @@ function FormularioCandidato({ onSuccess }) {
       // 1. Crear Candidato
       const nuevoCandidato = await candidatoService.create({
         nombre: formData.nombre,
+        rut: formData.rut,
         correo: formData.correo,
         telefono: formData.telefono,
         cargoId: Number(formData.cargoId),
@@ -182,6 +184,22 @@ function FormularioCandidato({ onSuccess }) {
           value={formData.nombre}
           onChange={handleChange}
           placeholder="Ej: Juan Pérez"
+          required
+        />
+      </div>
+
+      {/* RUT */}
+      <div>
+        <label className="form-label" htmlFor="rut">RUT</label>
+        <input
+          type="text"
+          id="rut"
+          name="rut"
+          className="form-control"
+          value={formData.rut}
+          onChange={handleChange}
+          placeholder="Ej: 18.234.567-8"
+          minLength={7}
           required
         />
       </div>
