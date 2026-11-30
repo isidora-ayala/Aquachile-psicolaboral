@@ -225,17 +225,17 @@ export default function Candidatos() {
 
       {/* MODAL NUEVO CANDIDATO */}
       {showModal && (
-        <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
-          <div className="modal-dialog modal-lg modal-dialog-centered">
+        <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', overflowY: 'auto' }} tabIndex="-1">
+          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content shadow">
-              <div className="modal-header bg-primary text-white">
-                <h5 className="modal-title fs-6 fw-bold">
-                  <i className="bi bi-person-plus me-2" />
+              <div className="modal-header bg-white border-bottom">
+                <h5 className="modal-title fs-6 fw-bold text-dark">
+                  <i className="bi bi-person-plus me-2 text-primary" />
                   Registrar Nuevo Candidato
                 </h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setShowModal(false)} />
+                <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setShowModal(false)} />
               </div>
-              <div className="modal-body p-4">
+              <div className="modal-body p-4" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
                 <Formulario onSuccess={() => {
                   cargarCandidatos();
                   setShowModal(false);
