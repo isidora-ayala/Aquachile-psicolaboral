@@ -103,7 +103,7 @@ describe('Suite de Pruebas Unitarias - AquaChile VcM', () => {
 
     it('Caso 2: muestra los enlaces con sus rutas href correctas', () => {
       renderSidebarWithRouter('/');
-      expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: /inicio/i })).toHaveAttribute('href', '/');
       expect(screen.getByRole('link', { name: /candidatos/i })).toHaveAttribute('href', '/candidatos');
       expect(screen.getByRole('link', { name: /solicitudes/i })).toHaveAttribute('href', '/solicitudes');
     });

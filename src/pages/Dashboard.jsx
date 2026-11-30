@@ -53,7 +53,7 @@ export default function Dashboard() {
       <div className="container-fluid">
         <div className="d-flex justify-content-between align-items-center mb-4">
           <div>
-            <h1 className="page-title">Dashboard</h1>
+            <h1 className="page-title">Inicio</h1>
             <p className="page-subtitle">Cargando panel de control...</p>
           </div>
         </div>
@@ -72,7 +72,7 @@ export default function Dashboard() {
     <div className="container-fluid">
       <div className="d-flex justify-content-between align-items-center mb-4">
         <div>
-          <h1 className="page-title">Dashboard</h1>
+          <h1 className="page-title">Inicio</h1>
           <p className="page-subtitle">Panel de control en vivo - Evaluación Psicolaboral</p>
         </div>
       </div>

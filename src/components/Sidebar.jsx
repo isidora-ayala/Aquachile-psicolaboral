@@ -82,7 +82,7 @@ export default function Sidebar() {
             })}
           >
             <i className="bi bi-grid-1x2-fill" style={{ fontSize: '1.1rem' }} />
-            <span>Dashboard</span>
+            <span>Inicio</span>
           </NavLink>
 
           {hasRole(['ANALISTA', 'ADMIN']) && (

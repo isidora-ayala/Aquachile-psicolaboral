@@ -152,7 +152,7 @@ export default function Perfil() {
               <h6 className="fw-bold text-muted mb-2">Accesos rápidos</h6>
               <div className="d-flex flex-wrap gap-2">
                 <Link to="/" className="btn btn-sm btn-outline-primary">
-                  <i className="bi bi-grid-1x2 me-1" /> Dashboard
+                  <i className="bi bi-grid-1x2 me-1" /> Inicio
                 </Link>
                 {hasRole(['ANALISTA', 'ADMIN']) && (
                   <>
