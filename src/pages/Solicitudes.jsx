@@ -32,6 +32,23 @@ export default function Solicitudes() {
   const [balanceDiario, setBalanceDiario] = useState(null);
   const [enviandoGmail, setEnviandoGmail] = useState(false);
   const [mensajeAlerta, setMensajeAlerta] = useState('');
+  const [gcalConectado, setGcalConectado] = useState(() => calendarService.isGoogleConnected());
+
+  const handleConectarGoogleCalendar = async () => {
+    try {
+      await calendarService.conectarGoogleCalendar();
+      setGcalConectado(true);
+      setMensajeAlerta('Google Calendar conectado correctamente. Las próximas entrevistas se crearán en tu calendario con Meet real.');
+      setTimeout(() => setMensajeAlerta(''), 6000);
+    } catch (err) {
+      alert(err.message || 'No se pudo conectar con Google Calendar.');
+    }
+  };
+
+  const handleDesconectarGoogleCalendar = () => {
+    calendarService.desconectarGoogleCalendar();
+    setGcalConectado(false);
+  };
 
   const cargarDatos = async () => {
     try {
@@ -96,7 +113,11 @@ export default function Solicitudes() {
 
       await solicitudService.cambiarEstado(solicitudSeleccionada.id, 'En_Proceso');
 
-      setMensajeAlerta(`¡Entrevista agendada con éxito para ${solicitudSeleccionada.candidatoNombre}! Enlace Google Meet generado y citación enviada por correo.`);
+      setMensajeAlerta(
+        eventoCalendar.origen === 'google_calendar'
+          ? `¡Entrevista agendada en tu Google Calendar real para ${solicitudSeleccionada.candidatoNombre}! Meet: ${eventoCalendar.meetLink}`
+          : `¡Entrevista agendada (modo local) para ${solicitudSeleccionada.candidatoNombre}! Meet generado: ${eventoCalendar.meetLink}`
+      );
       setModalAgendarOpen(false);
       setSolicitudSeleccionada(null);
       await cargarDatos();
@@ -206,6 +227,29 @@ export default function Solicitudes() {
 
         {/* Acciones de Cabecera */}
         <div className="d-flex flex-wrap align-items-center gap-2">
+          {calendarService.isGoogleConfigured() && (
+            gcalConectado ? (
+              <button
+                type="button"
+                className="btn btn-outline-success d-flex align-items-center gap-2 shadow-sm"
+                onClick={handleDesconectarGoogleCalendar}
+                title="Clic para desconectar Google Calendar"
+              >
+                <i className="bi bi-calendar-check-fill" />
+                <span className="fw-500">Google Calendar Conectado</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-outline-dark d-flex align-items-center gap-2 shadow-sm"
+                onClick={handleConectarGoogleCalendar}
+              >
+                <i className="bi bi-google text-danger" />
+                <span className="fw-500">Conectar Google Calendar</span>
+              </button>
+            )
+          )}
+
           <button
             type="button"
             className="btn btn-outline-primary d-flex align-items-center gap-2 shadow-sm"
@@ -613,16 +657,30 @@ export default function Solicitudes() {
         <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content shadow">
-              <div className="modal-header bg-primary text-white">
-                <h5 className="modal-title fs-6 fw-bold">
-                  <i className="bi bi-calendar-event me-2" />
+              <div className="modal-header bg-white border-bottom">
+                <h5 className="modal-title fs-6 fw-bold text-dark">
+                  <i className="bi bi-calendar-event me-2 text-primary" />
                   Agendar Entrevista Clínica (Google Calendar + Meet)
                 </h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setModalAgendarOpen(false)} />
+                <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setModalAgendarOpen(false)} />
               </div>
 
               <form onSubmit={handleConfirmarAgendamiento}>
                 <div className="modal-body">
+                  {calendarService.isGoogleConfigured() && (
+                    <div className={`alert ${gcalConectado ? 'alert-success' : 'alert-warning'} py-2 px-3 small d-flex justify-content-between align-items-center mb-3`}>
+                      <span>
+                        {gcalConectado
+                          ? 'Conectado a Google Calendar: se creará un evento y Meet real.'
+                          : 'Modo local activo. Conecta Google para crear el evento en tu calendario.'}
+                      </span>
+                      {!gcalConectado && (
+                        <button type="button" className="btn btn-sm btn-dark ms-2" onClick={handleConectarGoogleCalendar}>
+                          Conectar
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="p-2 mb-3 bg-light rounded border">
                     <div className="fw-bold text-dark">{solicitudSeleccionada.candidatoNombre}</div>
                     <div className="small text-muted">Cargo: {solicitudSeleccionada.cargoNombre}</div>
