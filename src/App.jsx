@@ -10,6 +10,7 @@ import FormularioPage from './pages/FormularioPage';
 import PortalOfertas from './pages/PortalOfertas';
 import DetalleOferta from './pages/DetalleOferta';
 import AdminOfertas from './pages/AdminOfertas';
+import Perfil from './pages/Perfil';
 import Sidebar from './components/Sidebar';
 
 function FullscreenRoutes() {
@@ -71,6 +72,14 @@ function LayoutRoutes() {
         element={
           <ProtectedRoute allowedRoles={['EVALUADOR', 'ADMIN']}>
             <Evaluacion />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/perfil"
+        element={
+          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'ADMIN']}>
+            <Perfil />
           </ProtectedRoute>
         }
       />

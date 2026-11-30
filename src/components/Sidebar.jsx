@@ -163,8 +163,22 @@ export default function Sidebar() {
         borderRadius: '12px',
         padding: '0.875rem'
       }}>
-        {/* Usuario info */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
+        {/* Usuario info (clic abre /perfil) */}
+        <NavLink
+          to="/perfil"
+          title="Ver mi perfil"
+          style={({ isActive }) => ({
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            marginBottom: '0.75rem',
+            padding: '0.35rem',
+            borderRadius: '8px',
+            textDecoration: 'none',
+            backgroundColor: isActive ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+            transition: 'background-color 0.2s ease',
+          })}
+        >
           <div style={{
             width: '38px',
             height: '38px',
@@ -204,7 +218,7 @@ export default function Sidebar() {
               {user.rol}
             </span>
           </div>
-        </div>
+        </NavLink>
 
         {/* Botón Logout */}
         <button
