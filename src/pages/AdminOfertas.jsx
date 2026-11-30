@@ -15,6 +15,57 @@ const EMPTY_FORM = {
   publicada: true,
 };
 
+const PLANTILLAS_OFERTA = [
+  {
+    etiqueta: 'Asistente de Centro de Cultivo',
+    datos: {
+      cargo: 'Asistente de Centro de Cultivo',
+      categoria: 'Operaciones Acuícolas',
+      ubicacion: 'Chiloé, Región de Los Lagos',
+      modalidad: 'PRESENCIAL',
+      cupos: 2,
+      sueldoRango: '$1.100.000 - $1.350.000 líquido',
+      descripcion: 'Apoyar la operación diaria del centro de cultivo marino asegurando bienestar animal, alimentación y bioseguridad.',
+      funciones: 'Control de parámetros ambientales, supervisión de alimentación automatizada y registro de bitácora diaria.',
+      requisitos: 'Técnico o Ingeniero en Acuicultura, experiencia mínima de 1 año en centros de mar.',
+      beneficios: 'Traslado marítimo/terrestre, alimentación en centro, seguro complementario y bono de desempeño.',
+      publicada: true,
+    },
+  },
+  {
+    etiqueta: 'Supervisor de Calidad HACCP',
+    datos: {
+      cargo: 'Supervisor de Calidad HACCP',
+      categoria: 'Planta de Procesos',
+      ubicacion: 'Quellón, Región de Los Lagos',
+      modalidad: 'PRESENCIAL',
+      cupos: 1,
+      sueldoRango: '$1.350.000 - $1.600.000 líquido',
+      descripcion: 'Velar por el cumplimiento de estándares de inocuidad y trazabilidad en líneas de proceso primario.',
+      funciones: 'Auditorías internas de línea, liberación de lotes, capacitación en BPM y gestión de no conformidades.',
+      requisitos: 'Ingeniero/a en Alimentos o carrera afín, 2+ años en plantas procesadoras y certificación HACCP.',
+      beneficios: 'Buses de acercamiento, casino, aguinaldos y seguro de salud.',
+      publicada: true,
+    },
+  },
+  {
+    etiqueta: 'Psicólogo/a de Selección',
+    datos: {
+      cargo: 'Psicólogo/a de Selección',
+      categoria: 'Personas y Gestión',
+      ubicacion: 'Puerto Varas / Híbrido',
+      modalidad: 'HIBRIDA',
+      cupos: 1,
+      sueldoRango: '$1.450.000 - $1.750.000 líquido',
+      descripcion: 'Ejecutar evaluaciones psicolaborales por competencias y acompañar procesos de reclutamiento regional.',
+      funciones: 'Entrevistas por competencias, aplicación de pruebas proyectivas/psicométricas y emisión de informes.',
+      requisitos: 'Título de Psicólogo/a, 2+ años en evaluación psicolaboral industrial o acuícola.',
+      beneficios: 'Modalidad híbrida, día libre de cumpleaños y seguro complementario.',
+      publicada: true,
+    },
+  },
+];
+
 export default function AdminOfertas() {
   const [ofertas, setOfertas] = useState([]);
   const [postulaciones, setPostulaciones] = useState([]);
@@ -253,17 +304,35 @@ export default function AdminOfertas() {
 
       {/* Modal Crear / Editar Oferta */}
       {showModal && (
-        <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)', overflowY: 'auto' }}>
           <div className="modal-dialog modal-lg modal-dialog-scrollable">
             <div className="modal-content">
-              <form onSubmit={handleSave}>
+              <form onSubmit={handleSave} className="d-flex flex-column overflow-hidden h-100">
                 <div className="modal-header">
                   <h5 className="modal-title fw-bold">
                     {editingId ? 'Editar Oferta Laboral' : 'Nueva Oferta Laboral'}
                   </h5>
                   <button type="button" className="btn-close" onClick={() => setShowModal(false)} />
                 </div>
-                <div className="modal-body">
+                <div className="modal-body" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
+                  {!editingId && (
+                    <div className="mb-3 p-2 bg-light rounded border d-flex flex-wrap align-items-center gap-2">
+                      <small className="text-muted fw-semibold me-1">
+                        <i className="bi bi-lightning-charge-fill text-warning me-1" />
+                        Completado rápido:
+                      </small>
+                      {PLANTILLAS_OFERTA.map((tpl) => (
+                        <button
+                          key={tpl.etiqueta}
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() => setForm(tpl.datos)}
+                        >
+                          {tpl.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label fw-semibold">Cargo *</label>
