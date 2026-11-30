@@ -35,6 +35,18 @@ router.get('/', async (req, res, next) => {
 
     const candidatos = await prisma.candidato.findMany({
       where,
+      include: {
+        solicitudes: {
+          include: { cargo: { include: { familiaCargo: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+        postulaciones: {
+          include: { oferta: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
     return res.json(candidatos);

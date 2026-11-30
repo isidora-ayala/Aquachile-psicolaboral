@@ -68,21 +68,40 @@ const enriquecerCandidato = (c) => {
 
 export const candidatoService = {
   getAll: async () => {
-    const candidatos = obtenerCandidatos();
-    return Promise.resolve(candidatos.map(enriquecerCandidato));
-  },
-
-  getAll: async () => {
     if (getStoredToken()) {
       try {
         const list = await apiClient.getCandidatos();
-        return list.map((c) => ({
-          ...c,
-          correo: c.email,
-          aniosExperiencia: c.experienciaAnios ?? 0,
-          perfil: c.resumenPerfil || '',
-          cvNombre: c.cvRutaPrivada ? c.cvRutaPrivada.split('/').pop() : `CV_${(c.nombre || 'Candidato').replace(/\s+/g, '_')}.pdf`,
-        }));
+        return list.map((c) => {
+          const ultimaSolicitud = c.solicitudes?.[0];
+          const ultimaPostulacion = c.postulaciones?.[0];
+          const expediente = obtenerExpedienteGuardado(c.id);
+          const fechaIso = c.createdAt ? String(c.createdAt).split('T')[0] : formatDateISO(new Date());
+
+          return {
+            ...c,
+            correo: c.email,
+            aniosExperiencia: c.experienciaAnios ?? 0,
+            perfil: c.resumenPerfil || '',
+            cargoPostula:
+              ultimaSolicitud?.cargo?.nombre ||
+              ultimaPostulacion?.oferta?.cargo ||
+              'Por asignar',
+            familiaCargo:
+              ultimaSolicitud?.cargo?.familiaCargo?.nombre ||
+              ultimaPostulacion?.oferta?.categoria ||
+              'General',
+            fechaRegistro: fechaIso,
+            carpetaNombre:
+              ultimaPostulacion?.carpetaPrivada ||
+              expediente?.folderName ||
+              null,
+            carpetaUrl: expediente?.folderUrl || null,
+            cvNombre: c.cvRutaPrivada
+              ? c.cvRutaPrivada.split('/').pop()
+              : ultimaPostulacion?.cvNombreArchivo ||
+                `CV_${(c.nombre || 'Candidato').replace(/\s+/g, '_')}.pdf`,
+          };
+        });
       } catch {
         // Fallback a localStorage si el backend no responde
       }

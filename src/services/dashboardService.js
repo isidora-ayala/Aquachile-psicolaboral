@@ -46,8 +46,8 @@ export const dashboardService = {
         .map((s) => ({
           ...s,
           fechaSolicitud: s.createdAt,
-          nombreCandidato: s.candidato?.nombre || 'Sin nombre',
-          nombreCargo: s.cargo?.nombre || 'Sin cargo',
+          candidatoNombre: s.candidato?.nombre || 'Sin nombre',
+          cargoNombre: s.cargo?.nombre || 'Sin cargo',
         }));
     } catch {
       const todas = await solicitudService.getAll();

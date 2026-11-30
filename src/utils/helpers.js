@@ -1,6 +1,8 @@
 export const formatDateDDMMYYYY = (dateString) => {
   if (!dateString) return '-';
-  const [year, month, day] = dateString.split('-');
+  const fechaSola = String(dateString).split('T')[0];
+  const [year, month, day] = fechaSola.split('-');
+  if (!year || !month || !day) return String(dateString);
   return day + '/' + month + '/' + year;
 };
 
