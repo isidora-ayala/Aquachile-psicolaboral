@@ -100,12 +100,12 @@ function AppContent() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--gray-50)' }}>
-      {/* Sidebar fijo a la izquierda */}
+    <div className="app-shell" style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--gray-50)' }}>
+      {/* Sidebar fijo en escritorio / menú hamburguesa en móvil */}
       <Sidebar />
 
       {/* Área de contenido principal con scroll independiente */}
-      <div style={{ flex: 1, minWidth: 0, height: '100vh', overflowY: 'auto' }}>
+      <div className="app-main" style={{ flex: 1, minWidth: 0, height: '100vh', overflowY: 'auto' }}>
         <main className="container-fluid py-4 px-4 px-lg-5">
           <LayoutRoutes />
         </main>

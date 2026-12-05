@@ -59,9 +59,9 @@ const enriquecerCandidato = (c) => {
     fechaRegistro: c.creadoEn || formatDateISO(new Date()),
     cvNombre: c.cvNombre || `CV_${nombreLimpio}.pdf`,
     aniosExperiencia: Number(c.aniosExperiencia) || 2,
-    oneDriveFolder: expediente?.rutaRelativa || `OneDrive/AquaChile/Reclutamiento/${nombreLimpio}`,
+    oneDriveFolder: expediente?.rutaRelativa || `GoogleDrive/AquaChile (aquachile548@gmail.com)/Reclutamiento/${nombreLimpio}`,
     carpetaNombre: expediente?.folderName || `${c.id}_${nombreLimpio}`,
-    carpetaUrl: expediente?.folderUrl || null,
+    carpetaUrl: expediente?.folderUrl || 'https://drive.google.com/drive/u/0/my-drive?authuser=aquachile548@gmail.com',
     expedienteCloud: expediente || null
   };
 };
@@ -74,8 +74,13 @@ export const candidatoService = {
         return list.map((c) => {
           const ultimaSolicitud = c.solicitudes?.[0];
           const ultimaPostulacion = c.postulaciones?.[0];
-          const expediente = obtenerExpedienteGuardado(c.id);
+          const expedienteRaw = obtenerExpedienteGuardado(c.id);
+          const expediente =
+            expedienteRaw && (!expedienteRaw.candidatoNombre || expedienteRaw.candidatoNombre === c.nombre)
+              ? expedienteRaw
+              : null;
           const fechaIso = c.createdAt ? String(c.createdAt).split('T')[0] : formatDateISO(new Date());
+          const nombreLimpio = (c.nombre || 'Candidato').replace(/\s+/g, '_');
 
           return {
             ...c,
@@ -87,15 +92,20 @@ export const candidatoService = {
               ultimaPostulacion?.oferta?.cargo ||
               'Por asignar',
             familiaCargo:
-              ultimaSolicitud?.cargo?.familiaCargo?.nombre ||
+              ultimaSolicitud?.cargo?.familia?.nombre ||
               ultimaPostulacion?.oferta?.categoria ||
               'General',
             fechaRegistro: fechaIso,
             carpetaNombre:
               ultimaPostulacion?.carpetaPrivada ||
               expediente?.folderName ||
-              null,
-            carpetaUrl: expediente?.folderUrl || null,
+              `${c.id}_${nombreLimpio}`,
+            oneDriveFolder:
+              expediente?.rutaRelativa ||
+              `GoogleDrive/AquaChile (aquachile548@gmail.com)/Reclutamiento/${ultimaPostulacion?.carpetaPrivada || `${c.id}_${nombreLimpio}`}`,
+            carpetaUrl:
+              expediente?.folderUrl ||
+              'https://drive.google.com/drive/u/0/my-drive?authuser=aquachile548@gmail.com',
             cvNombre: c.cvRutaPrivada
               ? c.cvRutaPrivada.split('/').pop()
               : ultimaPostulacion?.cvNombreArchivo ||
@@ -117,20 +127,16 @@ export const candidatoService = {
 
   create: async (data) => {
     if (getStoredToken()) {
-      try {
-        const creado = await apiClient.crearCandidato({
-          nombre: data.nombre,
-          rut: data.rut,
-          email: data.correo || data.email,
-          telefono: data.telefono || '',
-          ciudad: data.ciudad || '',
-          resumenPerfil: data.perfil || data.resumenPerfil || '',
-          experienciaAnios: Number(data.aniosExperiencia || data.experienciaAnios || 0),
-        });
-        return { ...creado, correo: creado.email, aniosExperiencia: creado.experienciaAnios };
-      } catch {
-        // Fallback
-      }
+      const creado = await apiClient.crearCandidato({
+        nombre: data.nombre,
+        rut: data.rut,
+        email: data.correo || data.email,
+        telefono: data.telefono || '',
+        ciudad: data.ciudad || '',
+        resumenPerfil: data.perfil || data.resumenPerfil || '',
+        experienciaAnios: Number(data.aniosExperiencia || data.experienciaAnios || 0),
+      });
+      return { ...creado, correo: creado.email, aniosExperiencia: creado.experienciaAnios };
     }
     const candidatos = obtenerCandidatos();
     const nuevoId = candidatos.length > 0 ? Math.max(...candidatos.map(c => Number(c.id) || 0)) + 1 : 1;

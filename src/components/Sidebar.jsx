@@ -1,52 +1,135 @@
+import { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import logo from '../assets/logoAquaChile.webp';
 
 export default function Sidebar() {
   const { user, logout, hasRole } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
 
   if (!user) return null;
 
+  const closeMenu = () => setMobileOpen(false);
+
   return (
-    <aside className="sidebar" style={{
-      width: '260px',
-      minWidth: '260px',
-      height: '100vh',
-      position: 'sticky',
-      top: 0,
-      backgroundColor: 'var(--navy-900)',
-      color: '#ffffff',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'space-between',
-      borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-      padding: '1.5rem 1rem',
-      zIndex: 100
-    }}>
-      {/* ── Parte Superior: Logo + Menú ── */}
-      <div>
-        {/* Logo AquaChile */}
-        <Link 
-          to="/" 
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '0.75rem', 
-            textDecoration: 'none', 
-            marginBottom: '2rem',
-            padding: '0 0.5rem'
+    <>
+      {/* Barra superior en pantallas medianas y móviles (< 992px) */}
+      <header className="mobile-topbar d-lg-none">
+        <button
+          type="button"
+          className="btn btn-link text-white p-0 d-flex align-items-center gap-2 text-decoration-none"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Abrir menú"
+        >
+          <i className="bi bi-list fs-3 lh-1" />
+          <span className="bg-white rounded px-2 py-1 d-inline-flex align-items-center">
+            <img src={logo} alt="AquaChile" style={{ height: '26px' }} />
+          </span>
+        </button>
+        <span className="small text-white-50 text-uppercase fw-semibold" style={{ letterSpacing: '0.5px' }}>
+          Psicolaboral
+        </span>
+      </header>
+
+      {/* Barra superior compacta en escritorio cuando el sidebar está guardado */}
+      {desktopCollapsed && (
+        <div
+          className="d-none d-lg-flex align-items-center gap-2 px-3 py-2"
+          style={{
+            position: 'fixed',
+            top: '12px',
+            left: '16px',
+            zIndex: 1035,
+            backgroundColor: 'var(--navy-900)',
+            borderRadius: '12px',
+            boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
           }}
         >
-          <img src={logo} alt="AquaChile" style={{ height: '38px', filter: 'brightness(1.05)' }} />
-          <div>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: '1.15rem', lineHeight: 1.2 }}>
-              AquaChile
-            </div>
-            <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.72rem', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-              Psicolaboral
-            </div>
+          <button
+            type="button"
+            className="btn btn-link text-white p-0 d-flex align-items-center gap-2 text-decoration-none"
+            onClick={() => setDesktopCollapsed(false)}
+            title="Mostrar menú"
+            aria-label="Mostrar menú"
+          >
+            <i className="bi bi-list fs-4 lh-1" />
+            <span className="bg-white rounded px-2 py-1 d-inline-flex align-items-center">
+              <img src={logo} alt="AquaChile" style={{ height: '24px' }} />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Fondo oscuro al abrir menú hamburguesa */}
+      {mobileOpen && (
+        <div
+          className="sidebar-backdrop d-lg-none"
+          onClick={closeMenu}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''} ${desktopCollapsed ? 'sidebar-collapsed-desktop' : ''}`} style={{
+        width: '260px',
+        minWidth: '260px',
+        height: '100vh',
+        position: 'sticky',
+        top: 0,
+        backgroundColor: 'var(--navy-900)',
+        color: '#ffffff',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+        padding: '1.5rem 1rem',
+        zIndex: 1050
+      }}>
+        {/* ── Parte Superior: Logo + Menú ── */}
+        <div>
+          {/* Logo AquaChile + Botón guardar/cerrar */}
+          <div className="d-flex align-items-center justify-content-between" style={{ marginBottom: '2rem', padding: '0 0.25rem' }}>
+            <Link
+              to="/"
+              onClick={closeMenu}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.65rem',
+                textDecoration: 'none',
+              }}
+            >
+              <span
+                style={{
+                  backgroundColor: '#ffffff',
+                  padding: '5px 10px',
+                  borderRadius: '8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
+                }}
+              >
+                <img src={logo} alt="AquaChile" style={{ height: '32px' }} />
+              </span>
+            </Link>
+            <button
+              type="button"
+              className="btn btn-link text-white d-none d-lg-inline-flex p-1 fs-5 lh-1"
+              title="Guardar menú"
+              aria-label="Guardar menú"
+              onClick={() => setDesktopCollapsed(true)}
+            >
+              <i className="bi bi-list" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-link text-white d-lg-none p-1 fs-4 lh-1"
+              aria-label="Cerrar menú"
+              onClick={closeMenu}
+            >
+              <i className="bi bi-x-lg" />
+            </button>
           </div>
-        </Link>
 
         {/* Etiqueta de Sección */}
         <div style={{
@@ -66,6 +149,7 @@ export default function Sidebar() {
           <NavLink
             to="/"
             end
+            onClick={closeMenu}
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             style={({ isActive }) => ({
               display: 'flex',
@@ -88,6 +172,7 @@ export default function Sidebar() {
           {hasRole(['ANALISTA', 'ADMIN']) && (
             <NavLink
               to="/ofertas"
+              onClick={closeMenu}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               style={({ isActive }) => ({
                 display: 'flex',
@@ -111,6 +196,7 @@ export default function Sidebar() {
           {hasRole(['ANALISTA', 'ADMIN']) && (
             <NavLink
               to="/candidatos"
+              onClick={closeMenu}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               style={({ isActive }) => ({
                 display: 'flex',
@@ -134,6 +220,7 @@ export default function Sidebar() {
           {hasRole(['ANALISTA', 'EVALUADOR', 'ADMIN']) && (
             <NavLink
               to="/solicitudes"
+              onClick={closeMenu}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               style={({ isActive }) => ({
                 display: 'flex',
@@ -166,6 +253,7 @@ export default function Sidebar() {
         {/* Usuario info (clic abre /perfil) */}
         <NavLink
           to="/perfil"
+          onClick={closeMenu}
           title="Ver mi perfil"
           style={({ isActive }) => ({
             display: 'flex',
@@ -253,6 +341,7 @@ export default function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   );
 }
 

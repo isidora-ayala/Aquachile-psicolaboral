@@ -6,6 +6,7 @@ import { candidatoService } from '../services/candidatoService';
 import { iaService } from '../services/iaService';
 import { googleDriveService } from '../services/googleDriveService';
 import { resendService } from '../services/resendService';
+import { calendarService } from '../services/calendarService';
 import { formatDateDDMMYYYY, formatDateISO, getEstadoBadgeClass, getEstadoLabel } from '../utils/helpers';
 
 export default function Evaluacion() {
@@ -115,7 +116,7 @@ export default function Evaluacion() {
       });
 
       // 3. Etapa 5: Enviar informe por correo al Analista de Atracción del Talento
-      await resendService.enviarInformeFinalAlAnalista({
+      const mailRes = await resendService.enviarInformeFinalAlAnalista({
         candidatoNombre: solicitud.candidatoNombre,
         cargoNombre: solicitud.cargoNombre,
         categoria: formData.categoria,
@@ -123,7 +124,15 @@ export default function Evaluacion() {
         driveInformeUrl: archivoDocx.url
       });
 
-      setMensajeExito('¡Evaluación guardada con éxito! Informe subido a Google Drive y enviado por correo al Analista.');
+      // 4. Actualizar estado de la solicitud a Finalizada en Supabase/local
+      await solicitudService.cambiarEstado(id, 'Finalizada');
+
+      const esReal = archivoDocx?.origen === 'google_drive' || mailRes?.data?.mode === 'gmail_api';
+      setMensajeExito(
+        esReal
+          ? '¡Evaluación guardada con éxito! Informe creado en Google Drive real y enviado por Gmail real.'
+          : '¡Evaluación guardada con éxito! (Conecta Google para subir el informe a Drive real y enviarlo por Gmail).'
+      );
       setTimeout(() => {
         navigate('/solicitudes');
       }, 1500);
@@ -167,9 +176,27 @@ export default function Evaluacion() {
               Candidato: <strong>{solicitud.candidatoNombre}</strong> — Cargo: <strong>{solicitud.cargoNombre}</strong>
             </p>
           </div>
-          <Link to="/solicitudes" className="btn btn-secondary">
-            <i className="bi bi-arrow-left me-1" /> Volver al Tablero
-          </Link>
+          <div className="d-flex gap-2">
+            {calendarService.isGoogleConfigured() && !calendarService.isGoogleConnected() && (
+              <button
+                type="button"
+                className="btn btn-outline-dark"
+                onClick={async () => {
+                  try {
+                    await calendarService.conectarGoogleCalendar();
+                    setMensajeExito('Google conectado (Drive + Gmail + Calendar listos).');
+                  } catch (err) {
+                    alert(err.message || 'No se pudo conectar Google.');
+                  }
+                }}
+              >
+                <i className="bi bi-google text-danger me-1" /> Conectar Google
+              </button>
+            )}
+            <Link to="/solicitudes" className="btn btn-secondary">
+              <i className="bi bi-arrow-left me-1" /> Volver al Tablero
+            </Link>
+          </div>
         </div>
 
         {mensajeExito && (
@@ -284,21 +311,19 @@ export default function Evaluacion() {
                         {candidato?.carpetaNombre || 'Expediente Candidato'}
                       </div>
                       <div className="text-muted text-break mt-1" style={{ fontSize: '11px' }}>
-                        {candidato?.oneDriveFolder || 'Carpeta individual del postulante'}
+                        {candidato?.oneDriveFolder || 'GoogleDrive/AquaChile (aquachile548@gmail.com)'}
                       </div>
-                      {candidato?.carpetaUrl && (
-                          <div className="mt-2">
-                            <a
-                                href={candidato.carpetaUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="btn btn-sm btn-outline-primary w-100"
-                            >
-                              <i className="bi bi-box-arrow-up-right me-1" />
-                              Abrir Carpeta del Candidato
-                            </a>
-                          </div>
-                      )}
+                      <div className="mt-2">
+                        <a
+                            href={candidato?.carpetaUrl || 'https://drive.google.com/drive/u/0/my-drive?authuser=aquachile548@gmail.com'}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-sm btn-outline-primary w-100"
+                        >
+                          <i className="bi bi-box-arrow-up-right me-1" />
+                          Abrir Drive (aquachile548@gmail.com)
+                        </a>
+                      </div>
                     </div>
 
                     <ul className="list-unstyled mb-0 d-flex flex-column gap-2 small">

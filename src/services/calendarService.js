@@ -7,11 +7,15 @@
 const STORAGE_CALENDAR_KEY = 'aquachile_calendar_events_db';
 const TOKEN_STORAGE_KEY = 'aquachile_gcal_access_token';
 const TOKEN_EXP_STORAGE_KEY = 'aquachile_gcal_token_exp';
-const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const GOOGLE_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/gmail.send',
+].join(' ');
 
 const getClientId = () => import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID || '';
 
-const getStoredGoogleToken = () => {
+export const getGoogleAccessToken = () => {
   try {
     if (typeof sessionStorage === 'undefined') return null;
     const token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
@@ -26,6 +30,7 @@ const getStoredGoogleToken = () => {
     return null;
   }
 };
+const getStoredGoogleToken = getGoogleAccessToken;
 
 const saveGoogleToken = (token, expiresInSec = 3500) => {
   try {
@@ -83,7 +88,7 @@ export const calendarService = {
 
       const tokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        scope: CALENDAR_SCOPE,
+        scope: GOOGLE_SCOPES,
         callback: (resp) => {
           if (resp?.error) {
             reject(new Error(resp.error_description || resp.error));

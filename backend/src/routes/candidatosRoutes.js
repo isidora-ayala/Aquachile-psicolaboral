@@ -37,7 +37,7 @@ router.get('/', async (req, res, next) => {
       where,
       include: {
         solicitudes: {
-          include: { cargo: { include: { familiaCargo: true } } },
+          include: { cargo: { include: { familia: true } } },
           orderBy: { createdAt: 'desc' },
           take: 1,
         },

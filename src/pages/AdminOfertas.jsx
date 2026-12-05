@@ -165,13 +165,25 @@ export default function AdminOfertas() {
           <h1 className="page-title">Administración de Ofertas Laborales</h1>
           <p className="page-subtitle">Publica vacantes en el portal público y gestiona postulaciones con CV privado</p>
         </div>
-        <button
-          className="btn"
-          style={{ backgroundColor: 'var(--salmon-500, #e95420)', color: '#fff', fontWeight: 600 }}
-          onClick={abrirCrear}
-        >
-          <i className="bi bi-plus-lg me-2" />Nueva Oferta
-        </button>
+        <div className="d-flex flex-wrap gap-2">
+          <a
+            href="/portal"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-outline-primary d-flex align-items-center gap-2"
+          >
+            <i className="bi bi-globe" />
+            <span>Ver Portal Público</span>
+            <i className="bi bi-box-arrow-up-right small" />
+          </a>
+          <button
+            className="btn"
+            style={{ backgroundColor: 'var(--salmon-500, #e95420)', color: '#fff', fontWeight: 600 }}
+            onClick={abrirCrear}
+          >
+            <i className="bi bi-plus-lg me-2" />Nueva Oferta
+          </button>
+        </div>
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}

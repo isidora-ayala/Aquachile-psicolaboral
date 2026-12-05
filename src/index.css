@@ -491,3 +491,59 @@ a:hover {
 .btn-close {
   filter: invert(0.4);
 }
+
+/* ── Menú Hamburguesa Responsivo (< 992px) ── */
+.mobile-topbar {
+  background-color: var(--navy-900);
+  color: #ffffff;
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1040;
+}
+
+@media (min-width: 992px) {
+  .sidebar.sidebar-collapsed-desktop {
+    display: none !important;
+  }
+
+  .sidebar.sidebar-collapsed-desktop + .app-main {
+    padding-top: 2.5rem;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .app-shell {
+    flex-direction: column !important;
+  }
+
+  .app-main {
+    height: auto !important;
+    overflow-y: visible !important;
+  }
+
+  .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    height: 100vh !important;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    overflow-y: auto;
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+}

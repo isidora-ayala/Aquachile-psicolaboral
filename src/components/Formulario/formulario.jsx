@@ -107,6 +107,7 @@ function FormularioCandidato({ onSuccess }) {
       setEnviado(true);
       setFormData({
         nombre: '',
+        rut: '',
         correo: '',
         telefono: '',
         familiaCargoId: '',
@@ -117,6 +118,7 @@ function FormularioCandidato({ onSuccess }) {
       if (onSuccess) onSuccess();
     } catch (err) {
       console.error('Error al registrar postulación y ejecutar Etapa 1:', err);
+      alert(err?.message || 'No se pudo registrar el candidato. Verifica que el RUT no esté duplicado.');
     } finally {
       setLoading(false);
     }

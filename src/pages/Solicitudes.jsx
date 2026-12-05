@@ -32,6 +32,7 @@ export default function Solicitudes() {
   const [balanceDiario, setBalanceDiario] = useState(null);
   const [enviandoGmail, setEnviandoGmail] = useState(false);
   const [mensajeAlerta, setMensajeAlerta] = useState('');
+  const [ultimoEventoLink, setUltimoEventoLink] = useState('');
   const [gcalConectado, setGcalConectado] = useState(() => calendarService.isGoogleConnected());
 
   const handleConectarGoogleCalendar = async () => {
@@ -113,6 +114,7 @@ export default function Solicitudes() {
 
       await solicitudService.cambiarEstado(solicitudSeleccionada.id, 'En_Proceso');
 
+      setUltimoEventoLink(eventoCalendar.htmlLink || '');
       setMensajeAlerta(
         eventoCalendar.origen === 'google_calendar'
           ? `¡Entrevista agendada en tu Google Calendar real para ${solicitudSeleccionada.candidatoNombre}! Meet: ${eventoCalendar.meetLink}`
@@ -121,7 +123,10 @@ export default function Solicitudes() {
       setModalAgendarOpen(false);
       setSolicitudSeleccionada(null);
       await cargarDatos();
-      setTimeout(() => setMensajeAlerta(''), 6000);
+      setTimeout(() => {
+        setMensajeAlerta('');
+        setUltimoEventoLink('');
+      }, 10000);
     } catch (err) {
       console.error('Error al agendar entrevista:', err);
     } finally {
@@ -236,16 +241,17 @@ export default function Solicitudes() {
                 title="Clic para desconectar Google Calendar"
               >
                 <i className="bi bi-calendar-check-fill" />
-                <span className="fw-500">Google Calendar Conectado</span>
+                <span className="fw-500">Google Conectado</span>
               </button>
             ) : (
               <button
                 type="button"
                 className="btn btn-outline-dark d-flex align-items-center gap-2 shadow-sm"
                 onClick={handleConectarGoogleCalendar}
+                title="Conectar Google Calendar, Drive y Gmail"
               >
                 <i className="bi bi-google text-danger" />
-                <span className="fw-500">Conectar Google Calendar</span>
+                <span className="fw-500">Conectar Google</span>
               </button>
             )
           )}
@@ -258,6 +264,28 @@ export default function Solicitudes() {
             <i className="bi bi-robot text-primary fs-5" />
             <span className="fw-500">Asistente Diario IA (Gmail)</span>
           </button>
+
+          <a
+            href="https://calendar.google.com/calendar/u/0?authuser=aquachile548@gmail.com"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm"
+            title="Abrir Google Calendar de aquachile548@gmail.com"
+          >
+            <i className="bi bi-calendar3 text-primary" />
+            <span className="fw-500">Calendar</span>
+          </a>
+
+          <a
+            href="https://mail.google.com/mail/u/0/?authuser=aquachile548@gmail.com"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-outline-danger d-flex align-items-center gap-2 shadow-sm"
+            title="Abrir Gmail de aquachile548@gmail.com"
+          >
+            <i className="bi bi-envelope-fill" />
+            <span className="fw-500">Gmail</span>
+          </a>
 
           <div className="btn-group shadow-sm" role="group">
             <button
@@ -281,8 +309,21 @@ export default function Solicitudes() {
       {mensajeAlerta && (
         <div className="alert alert-success alert-dismissible fade show d-flex align-items-center mb-3 shadow-sm" role="alert">
           <i className="bi bi-check-circle-fill fs-5 me-2" />
-          <div className="flex-grow-1">{mensajeAlerta}</div>
-          <button type="button" className="btn-close" onClick={() => setMensajeAlerta('')} />
+          <div className="flex-grow-1">
+            {mensajeAlerta}
+            {ultimoEventoLink && (
+              <a
+                href={ultimoEventoLink}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-sm btn-success ms-3"
+              >
+                <i className="bi bi-box-arrow-up-right me-1" />
+                Ver evento en Google Calendar
+              </a>
+            )}
+          </div>
+          <button type="button" className="btn-close" onClick={() => { setMensajeAlerta(''); setUltimoEventoLink(''); }} />
         </div>
       )}
 
@@ -827,9 +868,20 @@ export default function Solicitudes() {
               </div>
 
               <div className="modal-footer d-flex justify-content-between">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setModalAsistenteOpen(false)}>
-                  Cerrar
-                </button>
+                <div className="d-flex gap-2">
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => setModalAsistenteOpen(false)}>
+                    Cerrar
+                  </button>
+                  <a
+                    href="https://mail.google.com/mail/u/0/?authuser=aquachile548@gmail.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-outline-danger d-flex align-items-center gap-1"
+                  >
+                    <i className="bi bi-envelope-open" />
+                    <span>Abrir Gmail (aquachile548@gmail.com)</span>
+                  </a>
+                </div>
                 <button
                   type="button"
                   className="btn btn-primary d-flex align-items-center gap-2"

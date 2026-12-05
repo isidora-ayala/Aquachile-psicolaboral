@@ -99,9 +99,20 @@ export default function Candidatos() {
           <h1 className="page-title mb-1">Candidatos</h1>
           <p className="page-subtitle mb-0">Gestión y registro de postulantes ({candidatos.length})</p>
         </div>
-        <button className="btn btn-primary d-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
-          <i className="bi bi-person-plus-fill" /> Nuevo Candidato
-        </button>
+        <div className="d-flex flex-wrap gap-2">
+          <a
+            href="https://drive.google.com/drive/u/0/my-drive?authuser=aquachile548@gmail.com"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-outline-secondary d-flex align-items-center gap-2"
+            title="Abrir Google Drive de aquachile548@gmail.com"
+          >
+            <i className="bi bi-folder2-open text-warning" /> Abrir Drive AquaChile
+          </a>
+          <button className="btn btn-primary d-flex align-items-center gap-2" onClick={() => setShowModal(true)}>
+            <i className="bi bi-person-plus-fill" /> Nuevo Candidato
+          </button>
+        </div>
       </div>
 
       {/* Barra de Búsqueda por Texto */}
