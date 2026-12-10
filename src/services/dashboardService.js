@@ -34,6 +34,25 @@ export const dashboardService = {
   },
 
   getPorMes: async () => {
+    try {
+      const todas = await apiClient.getSolicitudes();
+      if (Array.isArray(todas) && todas.length > 0) {
+        const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        const conteo = new Map();
+        todas.forEach((s) => {
+          const d = new Date(s.fechaSolicitud || s.createdAt);
+          if (Number.isNaN(d.getTime())) return;
+          const key = `${meses[d.getMonth()]} ${d.getFullYear()}`;
+          const cur = conteo.get(key) || { mes: key, total: 0, finalizadas: 0 };
+          cur.total += 1;
+          if (s.estado === 'Finalizada') cur.finalizadas += 1;
+          conteo.set(key, cur);
+        });
+        if (conteo.size > 0) return Array.from(conteo.values());
+      }
+    } catch {
+      // Fallback
+    }
     return calcularPorMes();
   },
 

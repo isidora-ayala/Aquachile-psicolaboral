@@ -70,6 +70,8 @@ export default function AdminOfertas() {
   const [ofertas, setOfertas] = useState([]);
   const [postulaciones, setPostulaciones] = useState([]);
   const [ofertaSeleccionada, setOfertaSeleccionada] = useState(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('todas');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -148,6 +150,32 @@ export default function AdminOfertas() {
     }
   };
 
+  const eliminarOferta = async (oferta) => {
+    if (!window.confirm(`¿Eliminar la oferta "${oferta.cargo}"?`)) return;
+    try {
+      await apiClient.eliminarOferta(oferta.id);
+      await cargarOfertas();
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la oferta.');
+    }
+  };
+
+  const totalPublicadas = ofertas.filter((o) => o.publicada).length;
+  const totalBorradores = ofertas.length - totalPublicadas;
+  const totalPostulaciones = ofertas.reduce((acc, o) => acc + (o._count?.postulaciones ?? 0), 0);
+
+  const ofertasFiltradas = ofertas.filter((o) => {
+    if (filtroEstado === 'publicadas' && !o.publicada) return false;
+    if (filtroEstado === 'borradores' && o.publicada) return false;
+    const q = busqueda.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      o.cargo?.toLowerCase().includes(q) ||
+      o.categoria?.toLowerCase().includes(q) ||
+      o.ubicacion?.toLowerCase().includes(q)
+    );
+  });
+
   const verPostulaciones = async (oferta) => {
     setOfertaSeleccionada(oferta);
     try {
@@ -188,6 +216,69 @@ export default function AdminOfertas() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
+      {/* KPIs de Ofertas */}
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-md-3">
+          <div className="card border-0 shadow-sm h-100" style={{ borderRadius: '12px' }}>
+            <div className="card-body py-3">
+              <div className="small text-muted">Total Ofertas</div>
+              <div className="fs-4 fw-bold text-dark">{ofertas.length}</div>
+            </div>
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="card border-0 shadow-sm h-100" style={{ borderRadius: '12px' }}>
+            <div className="card-body py-3">
+              <div className="small text-muted">Publicadas en Portal</div>
+              <div className="fs-4 fw-bold text-success">{totalPublicadas}</div>
+            </div>
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="card border-0 shadow-sm h-100" style={{ borderRadius: '12px' }}>
+            <div className="card-body py-3">
+              <div className="small text-muted">Borradores</div>
+              <div className="fs-4 fw-bold text-secondary">{totalBorradores}</div>
+            </div>
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="card border-0 shadow-sm h-100" style={{ borderRadius: '12px' }}>
+            <div className="card-body py-3">
+              <div className="small text-muted">Postulaciones Recibidas</div>
+              <div className="fs-4 fw-bold text-primary">{totalPostulaciones}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Buscador y Filtros */}
+      <div className="card border-0 shadow-sm mb-3" style={{ borderRadius: '12px' }}>
+        <div className="card-body py-2 px-3 d-flex flex-wrap gap-2 align-items-center">
+          <div className="input-group input-group-sm" style={{ maxWidth: '340px' }}>
+            <span className="input-group-text bg-white border-end-0"><i className="bi bi-search text-muted" /></span>
+            <input
+              type="text"
+              className="form-control border-start-0"
+              placeholder="Buscar por cargo, categoría o ubicación..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </div>
+          <div className="btn-group btn-group-sm ms-auto">
+            <button type="button" className={`btn ${filtroEstado === 'todas' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setFiltroEstado('todas')}>
+              Todas ({ofertas.length})
+            </button>
+            <button type="button" className={`btn ${filtroEstado === 'publicadas' ? 'btn-success' : 'btn-outline-secondary'}`} onClick={() => setFiltroEstado('publicadas')}>
+              Publicadas ({totalPublicadas})
+            </button>
+            <button type="button" className={`btn ${filtroEstado === 'borradores' ? 'btn-secondary' : 'btn-outline-secondary'}`} onClick={() => setFiltroEstado('borradores')}>
+              Borradores ({totalBorradores})
+            </button>
+          </div>
+        </div>
+      </div>
+
       {loading ? (
         <div className="text-center py-5"><div className="spinner-border text-primary" /></div>
       ) : (
@@ -206,7 +297,7 @@ export default function AdminOfertas() {
                 </tr>
               </thead>
               <tbody>
-                {ofertas.map((o) => (
+                {ofertasFiltradas.map((o) => (
                   <tr key={o.id}>
                     <td>
                       <div className="fw-semibold">{o.cargo}</div>
@@ -244,11 +335,18 @@ export default function AdminOfertas() {
                         >
                           <i className={`bi ${o.publicada ? 'bi-eye-slash' : 'bi-eye'}`} />
                         </button>
+                        <button
+                          className="btn btn-outline-danger"
+                          onClick={() => eliminarOferta(o)}
+                          title="Eliminar"
+                        >
+                          <i className="bi bi-trash" />
+                        </button>
                       </div>
                     </td>
                   </tr>
                 ))}
-                {ofertas.length === 0 && (
+                {ofertasFiltradas.length === 0 && (
                   <tr>
                     <td colSpan={7} className="text-center py-4 text-muted">No hay ofertas registradas.</td>
                   </tr>

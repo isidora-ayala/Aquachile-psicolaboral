@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { candidatoService } from '../../services/candidatoService';
 import { solicitudService } from '../../services/solicitudService';
 import { googleDriveService } from '../../services/googleDriveService';
 import { resendService } from '../../services/resendService';
-import { cargos, familiasCargo } from '../../data/mock';
+import { cargos as mockCargos, familiasCargo as mockFamilias } from '../../data/mock';
 import { cloudStorageService } from '../../services/cloudStorageService';
+import { apiClient, getStoredToken } from '../../services/apiClient';
 
 function FormularioCandidato({ onSuccess }) {
+  const [cargos, setCargos] = useState(mockCargos);
+  const [familias, setFamilias] = useState(mockFamilias);
   const [formData, setFormData] = useState({
     nombre: '',
     rut: '',
@@ -21,8 +24,34 @@ function FormularioCandidato({ onSuccess }) {
   const [enviado, setEnviado] = useState(false);
   const [infoPostulacion, setInfoPostulacion] = useState(null);
 
-  // Familias disponibles
-  const familias = familiasCargo;
+  useEffect(() => {
+    if (!getStoredToken()) return;
+    apiClient
+      .getCargos()
+      .then((lista) => {
+        if (!Array.isArray(lista) || lista.length === 0) return;
+        const cargosMapeados = lista.map((c) => ({
+          id: c.id,
+          nombre: c.nombre,
+          familiaCargoId: c.familiaId || c.familia?.id || 1,
+        }));
+        const famMap = new Map();
+        lista.forEach((c) => {
+          const fId = c.familiaId || c.familia?.id;
+          const fNombre = c.familia?.nombre;
+          if (fId && fNombre && !famMap.has(fId)) {
+            famMap.set(fId, { id: fId, nombre: fNombre });
+          }
+        });
+        setCargos(cargosMapeados);
+        if (famMap.size > 0) {
+          setFamilias(Array.from(famMap.values()));
+        }
+      })
+      .catch(() => {
+        // Mantiene cargos mock si no responde
+      });
+  }, []);
 
   // Cargos filtrados según la familia seleccionada
   const cargosFiltrados = formData.familiaCargoId

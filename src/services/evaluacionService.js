@@ -1,6 +1,21 @@
 import { mockData } from '../data/mock';
 import { formatDateISO } from '../utils/helpers';
 import { solicitudService } from './solicitudService';
+import { apiClient, getStoredToken } from './apiClient';
+
+const mapCategoriaToBackend = (cat) => {
+  if (cat === 'RECOMENDADO') return 'Recomendable';
+  if (cat === 'RECOMENDADO_CON_OBSERVACIONES') return 'Recomendable con observaciones';
+  if (cat === 'NO_RECOMENDADO') return 'No recomendable';
+  return cat || 'Pendiente';
+};
+
+const mapCategoriaFromBackend = (cat) => {
+  if (cat === 'Recomendable') return 'RECOMENDADO';
+  if (cat === 'Recomendable con observaciones') return 'RECOMENDADO_CON_OBSERVACIONES';
+  if (cat === 'No recomendable') return 'NO_RECOMENDADO';
+  return 'RECOMENDADO';
+};
 
 const STORAGE_KEY = 'aquachile_evaluaciones_db';
 
@@ -40,12 +55,56 @@ export const evaluacionService = {
   },
 
   getBySolicitudId: async (solicitudId) => {
+    if (getStoredToken()) {
+      try {
+        const res = await apiClient.getEvaluacionPorSolicitud(solicitudId);
+        const ev = res?.evaluacion || (res?.informeIA !== undefined ? res : null);
+        if (ev) {
+          return {
+            ...ev,
+            fechaEvaluacion: ev.fechaEvaluacion ? String(ev.fechaEvaluacion).split('T')[0] : formatDateISO(new Date()),
+            resultado: ev.informeIA || '',
+            observaciones: ev.observaciones || '',
+            categoria: mapCategoriaFromBackend(ev.resultadoCategoria),
+            notasEntrevista: ev.notasEntrevista || '',
+            estado: ev.finalizada ? 'FINALIZADA' : 'EN_PROCESO',
+          };
+        }
+        return null;
+      } catch {
+        // Fallback a localStorage si aún no existe en backend
+      }
+    }
     const evaluaciones = obtenerEvaluaciones();
     const e = evaluaciones.find(x => Number(x.solicitudId) === Number(solicitudId));
     return Promise.resolve(e || null);
   },
 
   createOrUpdate: async (solicitudId, data, finalizar = false) => {
+    if (getStoredToken()) {
+      try {
+        const saved = await apiClient.guardarEvaluacion(solicitudId, {
+          notasEntrevista: data.notasEntrevista || '',
+          informeIA: data.resultado || '',
+          criteriosIA: ['Competencias clave del cargo', 'Experiencia declarada', 'Notas de entrevista'],
+          revisionHumanaConfirmada: true,
+          resultadoCategoria: mapCategoriaToBackend(data.categoria),
+          fechaEvaluacion: data.fechaEvaluacion || formatDateISO(new Date()),
+          finalizada: Boolean(finalizar),
+        });
+        if (finalizar) {
+          await solicitudService.cambiarEstado(solicitudId, 'Finalizada');
+        }
+        return {
+          ...saved,
+          categoria: mapCategoriaFromBackend(saved.resultadoCategoria),
+          resultado: saved.informeIA || data.resultado || '',
+          estado: saved.finalizada ? 'FINALIZADA' : 'EN_PROCESO',
+        };
+      } catch (err) {
+        console.warn('No se pudo guardar evaluación en backend, usando respaldo local:', err);
+      }
+    }
     const evaluaciones = obtenerEvaluaciones();
     const idx = evaluaciones.findIndex(x => Number(x.solicitudId) === Number(solicitudId));
     let resultadoObj;
