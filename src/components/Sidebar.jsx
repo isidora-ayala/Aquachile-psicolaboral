@@ -87,17 +87,20 @@ export default function Sidebar() {
       }}>
         {/* ── Parte Superior: Logo + Menú ── */}
         <div>
-          {/* Logo AquaChile + Botón guardar/cerrar */}
+          {/* Logo AquaChile como botón para guardar/mostrar menú */}
           <div className="d-flex align-items-center justify-content-between" style={{ marginBottom: '2rem', padding: '0 0.25rem' }}>
-            <Link
-              to="/"
-              onClick={closeMenu}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-                textDecoration: 'none',
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth >= 992) {
+                  setDesktopCollapsed(true);
+                } else {
+                  closeMenu();
+                }
               }}
+              title="Guardar menú"
+              aria-label="Guardar menú"
+              className="btn btn-link p-0 text-decoration-none d-flex align-items-center gap-2"
             >
               <span
                 style={{
@@ -106,20 +109,13 @@ export default function Sidebar() {
                   borderRadius: '8px',
                   display: 'inline-flex',
                   alignItems: 'center',
+                  gap: '8px',
                   boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
                 }}
               >
-                <img src={logo} alt="AquaChile" style={{ height: '32px' }} />
+                <i className="bi bi-list text-dark fs-5 lh-1" />
+                <img src={logo} alt="AquaChile" style={{ height: '30px' }} />
               </span>
-            </Link>
-            <button
-              type="button"
-              className="btn btn-link text-white d-none d-lg-inline-flex p-1 fs-5 lh-1"
-              title="Guardar menú"
-              aria-label="Guardar menú"
-              onClick={() => setDesktopCollapsed(true)}
-            >
-              <i className="bi bi-list" />
             </button>
             <button
               type="button"
@@ -217,7 +213,7 @@ export default function Sidebar() {
             </NavLink>
           )}
 
-          {hasRole(['ANALISTA', 'EVALUADOR', 'ADMIN']) && (
+          {hasRole(['ANALISTA', 'EVALUADOR', 'JEFATURA', 'ADMIN']) && (
             <NavLink
               to="/solicitudes"
               onClick={closeMenu}

@@ -519,7 +519,7 @@ a:hover {
   }
 
   .sidebar.sidebar-collapsed-desktop + .app-main {
-    padding-top: 2.5rem;
+    padding-top: 4.5rem;
   }
 }
 
@@ -546,4 +546,40 @@ a:hover {
   .sidebar.sidebar-open {
     transform: translateX(0);
   }
+}
+
+/* ── Columnas redimensionables estilo Excel ── */
+.resizable-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.resizable-table th,
+.resizable-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resizable-table th {
+  position: relative;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.col-resizer {
+  position: absolute;
+  top: 20%;
+  right: 0;
+  width: 9px;
+  height: 60%;
+  cursor: col-resize;
+  border-right: 2px solid #cbd5e1;
+  transition: border-color 0.15s ease, height 0.15s ease, top 0.15s ease;
+}
+
+.col-resizer:hover,
+.col-resizer:active {
+  top: 0;
+  height: 100%;
+  border-right: 3px solid var(--salmon-500, #FF8C55);
 }

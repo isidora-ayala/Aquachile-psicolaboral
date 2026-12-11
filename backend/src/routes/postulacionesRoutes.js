@@ -103,6 +103,39 @@ router.post('/', upload.single('cv'), async (req, res, next) => {
       },
     });
 
+    // Crear SolicitudEvaluacion vinculada para que aparezca en Tablero de Solicitudes e Inicio
+    try {
+      let cargoIdDestino = oferta.cargoId;
+      if (!cargoIdDestino && typeof prisma.cargo?.findMany === 'function') {
+        const cargosDb = await prisma.cargo.findMany({ select: { id: true, nombre: true } });
+        const cargoMatch = cargosDb.find((c) =>
+          String(c.nombre || '').toLowerCase().includes(String(oferta.cargo || '').toLowerCase())
+        );
+        cargoIdDestino = cargoMatch?.id || cargosDb[0]?.id || null;
+      }
+      const responsable =
+        typeof prisma.usuario?.findFirst === 'function'
+          ? await prisma.usuario.findFirst({
+              where: { activo: true, rol: { in: ['ANALISTA', 'ADMIN'] } },
+              select: { id: true },
+            })
+          : null;
+      if (cargoIdDestino && responsable?.id && typeof prisma.solicitudEvaluacion?.create === 'function') {
+        await prisma.solicitudEvaluacion.create({
+          data: {
+            candidatoId: candidato.id,
+            cargoId: cargoIdDestino,
+            postulacionId: postulacion.id,
+            responsableId: responsable.id,
+            estado: 'Pendiente',
+            observaciones: `Postulación vía Portal Público a "${oferta.cargo}"`,
+          },
+        });
+      }
+    } catch {
+      // No bloquear la postulación si falla la creación automática de solicitud
+    }
+
     return res.status(201).json({
       message: 'Postulación registrada y CV almacenado en carpeta privada.',
       postulacion,

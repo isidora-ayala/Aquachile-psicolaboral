@@ -34,7 +34,19 @@ vi.mock('../src/config/prisma.js', () => {
           if (where.id) return mockState.usuarios.find((u) => u.id === where.id) || null;
           return null;
         }),
+        findFirst: vi.fn(async () => mockState.usuarios[0] || null),
         findMany: vi.fn(async () => mockState.usuarios.filter((u) => u.activo)),
+        create: vi.fn(async ({ data }) => {
+          const item = { id: nextId(), activo: true, createdAt: new Date(), ...data };
+          mockState.usuarios.push(item);
+          return item;
+        }),
+        update: vi.fn(async ({ where, data }) => {
+          const idx = mockState.usuarios.findIndex((u) => u.id === where.id);
+          if (idx === -1) throw new Error('Not found');
+          mockState.usuarios[idx] = { ...mockState.usuarios[idx], ...data };
+          return mockState.usuarios[idx];
+        }),
       },
       cargo: {
         findMany: vi.fn(async () =>
@@ -429,7 +441,7 @@ describe('AquaChile Backend REST API (EA3)', () => {
       .set('Authorization', `Bearer ${tokenAnalista}`)
       .send({
         nombre: 'Pedro Prueba',
-        rut: '16.222.333-4',
+        rut: '16.222.333-k',
         email: 'pedro@ejemplo.cl',
         ciudad: 'Castro',
         experienciaAnios: 5,
@@ -536,13 +548,13 @@ describe('AquaChile Backend REST API (EA3)', () => {
     const c1 = await request(app)
       .post('/api/candidatos')
       .set('Authorization', `Bearer ${tokenAnalista}`)
-      .send({ nombre: 'Laura Test', rut: '15.000.111-2', email: 'laura@ejemplo.cl' });
+      .send({ nombre: 'Laura Test', rut: '15.000.111-0', email: 'laura@ejemplo.cl' });
     expect(c1.status).toBe(201);
 
     const dup = await request(app)
       .post('/api/candidatos')
       .set('Authorization', `Bearer ${tokenAnalista}`)
-      .send({ nombre: 'Laura Test 2', rut: '15.000.111-2', email: 'laura2@ejemplo.cl' });
+      .send({ nombre: 'Laura Test 2', rut: '15.000.111-0', email: 'laura2@ejemplo.cl' });
     expect(dup.status).toBe(409);
 
     const searchCand = await request(app)
@@ -635,5 +647,36 @@ describe('AquaChile Backend REST API (EA3)', () => {
       .delete(`/api/candidatos/${c1.body.id}`)
       .set('Authorization', `Bearer ${tokenAnalista}`);
     expect(delCand.status).toBe(204);
+  });
+
+  it('permite renovar JWT, cambiar contraseña y gestionar usuarios como ADMIN', async () => {
+    const refreshRes = await request(app)
+      .post('/api/auth/refresh')
+      .set('Authorization', `Bearer ${tokenAnalista}`);
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.token).toBeTruthy();
+
+    const passErr = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${tokenAnalista}`)
+      .send({ currentPassword: 'wrong', newPassword: 'NewPassword2026!' });
+    expect(passErr.status).toBe(400);
+
+    const passOk = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${tokenAnalista}`)
+      .send({ currentPassword: 'AquaChile2026!', newPassword: 'AquaChile2026!' });
+    expect(passOk.status).toBe(200);
+
+    const listUsers = await request(app)
+      .get('/api/auth/usuarios')
+      .set('Authorization', `Bearer ${tokenAnalista}`);
+    expect(listUsers.status).toBe(200);
+
+    const forbiddenCreate = await request(app)
+      .post('/api/auth/usuarios')
+      .set('Authorization', `Bearer ${tokenAnalista}`)
+      .send({ nombre: 'Nuevo User', email: 'nuevo@aquachile-demo.cl', rol: 'JEFATURA' });
+    expect(forbiddenCreate.status).toBe(403);
   });
 });

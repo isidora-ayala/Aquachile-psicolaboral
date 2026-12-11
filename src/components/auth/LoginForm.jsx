@@ -86,11 +86,39 @@ const handleSubmit = async (e) => {
           </div>
         </form>
 
-        <div className="mt-4 p-3 text-center" style={{ background: 'var(--gray-50)', borderRadius: 'var(--radius)' }}>
-          <small className="text-muted d-block">Credenciales de prueba:</small>
-          <small className="text-muted d-block">analista@aquachile-demo.cl / AquaChile2026!</small>
-          <small className="text-muted d-block">evaluador@aquachile-demo.cl / AquaChile2026!</small>
-          <small className="text-muted d-block">admin@aquachile-demo.cl / AquaChile2026!</small>
+        <div className="mt-4 p-3 border" style={{ background: 'var(--gray-50)', borderRadius: 'var(--radius)' }}>
+          <div className="d-flex justify-content-between align-items-center mb-2">
+            <small className="fw-semibold text-dark">Credenciales de prueba</small>
+            <span className="badge bg-secondary-subtle text-dark border" style={{ fontSize: '0.7rem' }}>
+              Clave: <strong>AquaChile2026!</strong>
+            </span>
+          </div>
+          <div className="d-flex flex-column gap-1">
+            {[
+              { rol: 'ANALISTA', email: 'analista@aquachile-demo.cl', badge: 'bg-primary' },
+              { rol: 'EVALUADOR', email: 'evaluador@aquachile-demo.cl', badge: 'bg-success' },
+              { rol: 'JEFATURA', email: 'jefatura@aquachile-demo.cl', badge: 'bg-info text-dark' },
+              { rol: 'ADMIN', email: 'admin@aquachile-demo.cl', badge: 'bg-dark' },
+            ].map((item) => (
+              <button
+                key={item.rol}
+                type="button"
+                onClick={() => {
+                  setEmail(item.email);
+                  setPassword('AquaChile2026!');
+                }}
+                className="btn btn-sm btn-light border d-flex justify-content-between align-items-center py-1 px-2 text-start"
+                title="Clic para autocompletar"
+              >
+                <span className={`badge ${item.badge}`} style={{ fontSize: '0.65rem', minWidth: '76px' }}>
+                  {item.rol}
+                </span>
+                <span className="text-muted text-truncate ms-2" style={{ fontSize: '0.76rem' }}>
+                  {item.email}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>

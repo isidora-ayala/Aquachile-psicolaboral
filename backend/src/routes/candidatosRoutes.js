@@ -55,13 +55,49 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+const limpiarRut = (rut) => String(rut || '').replace(/[^0-9kK]/g, '').toLowerCase();
+
+const validarRutBackend = (rut) => {
+  const limpio = String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+  if (!/^\d{7,8}[0-9K]$/.test(limpio)) return false;
+  const cuerpo = limpio.slice(0, -1);
+  const dv = limpio.slice(-1);
+  if (/^(\d)\1+$/.test(cuerpo)) return false;
+  let suma = 0;
+  let mul = 2;
+  for (let i = cuerpo.length - 1; i >= 0; i--) {
+    suma += Number(cuerpo[i]) * mul;
+    mul = mul === 7 ? 2 : mul + 1;
+  }
+  const resto = 11 - (suma % 11);
+  const esperado = resto === 11 ? '0' : resto === 10 ? 'K' : String(resto);
+  return esperado === dv;
+};
+
 router.post('/', requireRole('ADMIN', 'ANALISTA'), async (req, res, next) => {
   try {
     const data = candidatoSchema.parse(req.body);
+    const emailNorm = data.email.toLowerCase().trim();
+    const rutNorm = limpiarRut(data.rut);
+
+    if (!validarRutBackend(data.rut)) {
+      throw new HttpError(400, 'El RUT ingresado no es válido.');
+    }
+
+    const existentes = await prisma.candidato.findMany({
+      select: { id: true, rut: true, email: true },
+    });
+    const duplicado = existentes.find(
+      (c) => limpiarRut(c.rut) === rutNorm || String(c.email).toLowerCase().trim() === emailNorm
+    );
+    if (duplicado) {
+      throw new HttpError(409, 'Ya existe un candidato registrado con ese RUT o correo electrónico.');
+    }
+
     const creado = await prisma.candidato.create({
       data: {
         ...data,
-        email: data.email.toLowerCase().trim(),
+        email: emailNorm,
       },
     });
     return res.status(201).json(creado);

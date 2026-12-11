@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/apiClient';
+import { resendService } from '../services/resendService';
 import logo from '../assets/logoAquaChile.webp';
 
 const MODALIDAD_LABELS = {
@@ -53,6 +54,11 @@ export default function DetalleOferta() {
       fd.append('cv', cvFile);
 
       const res = await apiClient.enviarPostulacion(fd);
+      await resendService.notificarNuevaPostulacion({
+        candidatoNombre: form.nombre,
+        cargoNombre: oferta.cargo,
+        cvNombre: cvFile.name,
+      }).catch(() => {});
       setResultado(res);
       setShowForm(false);
     } catch (err) {

@@ -71,7 +71,10 @@ export default function AdminOfertas() {
   const [postulaciones, setPostulaciones] = useState([]);
   const [ofertaSeleccionada, setOfertaSeleccionada] = useState(null);
   const [busqueda, setBusqueda] = useState('');
+  const [filtroCategoria, setFiltroCategoria] = useState('');
+  const [filtroModalidad, setFiltroModalidad] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('todas');
+  const [seleccionadas, setSeleccionadas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -160,13 +163,66 @@ export default function AdminOfertas() {
     }
   };
 
+  const duplicarOferta = async (oferta) => {
+    try {
+      await apiClient.crearOferta({
+        cargo: `${oferta.cargo} (Copia)`,
+        categoria: oferta.categoria,
+        ubicacion: oferta.ubicacion,
+        modalidad: oferta.modalidad,
+        cupos: oferta.cupos,
+        descripcion: oferta.descripcion,
+        funciones: oferta.funciones,
+        requisitos: oferta.requisitos,
+        beneficios: oferta.beneficios,
+        sueldoRango: oferta.sueldoRango,
+        publicada: false,
+      });
+      await cargarOfertas();
+    } catch (err) {
+      setError(err.message || 'No se pudo duplicar la oferta.');
+    }
+  };
+
+  const toggleSeleccion = (id) => {
+    setSeleccionadas((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const despublicarSeleccionadas = async () => {
+    try {
+      await Promise.all(seleccionadas.map((id) => apiClient.cambiarPublicacionOferta(id, false)));
+      setSeleccionadas([]);
+      await cargarOfertas();
+    } catch (err) {
+      setError(err.message || 'Error al despublicar selección.');
+    }
+  };
+
+  const exportarCsv = () => {
+    const rows = [['Cargo', 'Categoria', 'Ubicacion', 'Modalidad', 'Cupos', 'Estado', 'Postulaciones']];
+    ofertasFiltradas.forEach((o) => {
+      rows.push([o.cargo, o.categoria, o.ubicacion, o.modalidad, o.cupos, o.publicada ? 'Publicada' : 'Borrador', o._count?.postulaciones ?? 0]);
+    });
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ofertas_aquachile.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const totalPublicadas = ofertas.filter((o) => o.publicada).length;
   const totalBorradores = ofertas.length - totalPublicadas;
   const totalPostulaciones = ofertas.reduce((acc, o) => acc + (o._count?.postulaciones ?? 0), 0);
+  const categoriasUnicas = [...new Set(ofertas.map((o) => o.categoria).filter(Boolean))].sort();
 
   const ofertasFiltradas = ofertas.filter((o) => {
     if (filtroEstado === 'publicadas' && !o.publicada) return false;
     if (filtroEstado === 'borradores' && o.publicada) return false;
+    if (filtroCategoria && o.categoria !== filtroCategoria) return false;
+    if (filtroModalidad && o.modalidad !== filtroModalidad) return false;
     const q = busqueda.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -255,16 +311,38 @@ export default function AdminOfertas() {
       {/* Buscador y Filtros */}
       <div className="card border-0 shadow-sm mb-3" style={{ borderRadius: '12px' }}>
         <div className="card-body py-2 px-3 d-flex flex-wrap gap-2 align-items-center">
-          <div className="input-group input-group-sm" style={{ maxWidth: '340px' }}>
+          <div className="input-group input-group-sm" style={{ maxWidth: '280px' }}>
             <span className="input-group-text bg-white border-end-0"><i className="bi bi-search text-muted" /></span>
             <input
               type="text"
               className="form-control border-start-0"
-              placeholder="Buscar por cargo, categoría o ubicación..."
+              placeholder="Cargo, categoría o ubicación..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
+          <select
+            className="form-select form-select-sm"
+            style={{ width: 'auto' }}
+            value={filtroCategoria}
+            onChange={(e) => setFiltroCategoria(e.target.value)}
+          >
+            <option value="">Categoría: Todas</option>
+            {categoriasUnicas.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            className="form-select form-select-sm"
+            style={{ width: 'auto' }}
+            value={filtroModalidad}
+            onChange={(e) => setFiltroModalidad(e.target.value)}
+          >
+            <option value="">Modalidad: Todas</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="HIBRIDA">Híbrida</option>
+            <option value="REMOTA">Remota</option>
+          </select>
           <div className="btn-group btn-group-sm ms-auto">
             <button type="button" className={`btn ${filtroEstado === 'todas' ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setFiltroEstado('todas')}>
               Todas ({ofertas.length})
@@ -287,18 +365,36 @@ export default function AdminOfertas() {
             <table className="table table-hover align-middle mb-0">
               <thead className="table-light">
                 <tr>
+                  <th style={{ width: '36px' }}>
+                    <input
+                      type="checkbox"
+                      className="form-check-input"
+                      checked={ofertasFiltradas.length > 0 && seleccionadas.length === ofertasFiltradas.length}
+                      onChange={(e) => setSeleccionadas(e.target.checked ? ofertasFiltradas.map((o) => o.id) : [])}
+                    />
+                  </th>
                   <th>Cargo</th>
                   <th>Categoría</th>
                   <th>Ubicación / Modalidad</th>
-                  <th>Cupos</th>
+                  <th>Postulaciones / Cupos</th>
                   <th>Estado</th>
-                  <th>Postulaciones</th>
                   <th className="text-end">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {ofertasFiltradas.map((o) => (
+                {ofertasFiltradas.map((o) => {
+                  const postCount = o._count?.postulaciones ?? 0;
+                  const pct = Math.min(100, Math.round((postCount / Math.max(1, o.cupos || 1)) * 100));
+                  return (
                   <tr key={o.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={seleccionadas.includes(o.id)}
+                        onChange={() => toggleSeleccion(o.id)}
+                      />
+                    </td>
                     <td>
                       <div className="fw-semibold">{o.cargo}</div>
                       <small className="text-muted">{o.sueldoRango}</small>
@@ -308,25 +404,32 @@ export default function AdminOfertas() {
                       <div>{o.ubicacion}</div>
                       <small className="text-muted">{o.modalidad}</small>
                     </td>
-                    <td>{o.cupos}</td>
+                    <td>
+                      <div className="d-flex align-items-center gap-2">
+                        <div className="progress flex-grow-1" style={{ height: '7px', minWidth: '70px' }}>
+                          <div className="progress-bar bg-success" style={{ width: `${pct}%` }} />
+                        </div>
+                        <button
+                          className="btn btn-sm btn-outline-primary py-0 px-2"
+                          onClick={() => verPostulaciones(o)}
+                        >
+                          <i className="bi bi-people me-1" />
+                          {postCount} ver
+                        </button>
+                      </div>
+                    </td>
                     <td>
                       <span className={`badge ${o.publicada ? 'bg-success' : 'bg-secondary'}`}>
                         {o.publicada ? 'Publicada' : 'Borrador'}
                       </span>
                     </td>
-                    <td>
-                      <button
-                        className="btn btn-sm btn-outline-primary"
-                        onClick={() => verPostulaciones(o)}
-                      >
-                        <i className="bi bi-people me-1" />
-                        {o._count?.postulaciones ?? 0} ver
-                      </button>
-                    </td>
                     <td className="text-end">
                       <div className="btn-group btn-group-sm">
                         <button className="btn btn-outline-secondary" onClick={() => abrirEditar(o)} title="Editar">
                           <i className="bi bi-pencil" />
+                        </button>
+                        <button className="btn btn-outline-secondary" onClick={() => duplicarOferta(o)} title="Duplicar">
+                          <i className="bi bi-files" />
                         </button>
                         <button
                           className={`btn ${o.publicada ? 'btn-outline-warning' : 'btn-outline-success'}`}
@@ -345,7 +448,7 @@ export default function AdminOfertas() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                );})}
                 {ofertasFiltradas.length === 0 && (
                   <tr>
                     <td colSpan={7} className="text-center py-4 text-muted">No hay ofertas registradas.</td>
@@ -353,6 +456,22 @@ export default function AdminOfertas() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="card-footer bg-white d-flex justify-content-between align-items-center small text-muted py-2 px-3">
+            <span>{seleccionadas.length} seleccionadas</span>
+            <div className="d-flex gap-3">
+              <button
+                type="button"
+                className="btn btn-link btn-sm p-0 text-decoration-none"
+                disabled={seleccionadas.length === 0}
+                onClick={despublicarSeleccionadas}
+              >
+                Despublicar
+              </button>
+              <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" onClick={exportarCsv}>
+                Exportar CSV
+              </button>
+            </div>
           </div>
         </div>
       )}

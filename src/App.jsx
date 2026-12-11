@@ -38,7 +38,7 @@ function LayoutRoutes() {
       <Route
         path="/"
         element={
-          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'ADMIN']}>
+          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'JEFATURA', 'ADMIN']}>
             <Dashboard />
           </ProtectedRoute>
         }
@@ -62,7 +62,7 @@ function LayoutRoutes() {
       <Route
         path="/solicitudes"
         element={
-          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'ADMIN']}>
+          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'JEFATURA', 'ADMIN']}>
             <Solicitudes />
           </ProtectedRoute>
         }
@@ -78,7 +78,7 @@ function LayoutRoutes() {
       <Route
         path="/perfil"
         element={
-          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'ADMIN']}>
+          <ProtectedRoute allowedRoles={['ANALISTA', 'EVALUADOR', 'JEFATURA', 'ADMIN']}>
             <Perfil />
           </ProtectedRoute>
         }

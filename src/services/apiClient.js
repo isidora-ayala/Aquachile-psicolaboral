@@ -73,8 +73,18 @@ export const apiClient = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => request('/auth/me'),
+  refreshToken: () => request('/auth/refresh', { method: 'POST' }),
+  changePassword: (currentPassword, newPassword) =>
+    request('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   getUsuarios: () => request('/auth/usuarios'),
+  crearUsuario: (payload) =>
+    request('/auth/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
+  actualizarUsuario: (id, payload) =>
+    request(`/auth/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   // Portal público de ofertas (sin login)
   getOfertasPublicas: (params = {}) => {

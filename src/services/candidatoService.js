@@ -139,6 +139,16 @@ export const candidatoService = {
       return { ...creado, correo: creado.email, aniosExperiencia: creado.experienciaAnios };
     }
     const candidatos = obtenerCandidatos();
+    const rutNorm = String(data.rut || '').replace(/[^0-9kK]/g, '').toLowerCase();
+    const emailNorm = String(data.correo || data.email || '').trim().toLowerCase();
+    const existe = candidatos.some(
+      (c) =>
+        (rutNorm && String(c.rut || '').replace(/[^0-9kK]/g, '').toLowerCase() === rutNorm) ||
+        (emailNorm && String(c.correo || c.email || '').trim().toLowerCase() === emailNorm)
+    );
+    if (existe) {
+      throw new Error('Ya existe un candidato registrado con ese RUT o correo electrónico.');
+    }
     const nuevoId = candidatos.length > 0 ? Math.max(...candidatos.map(c => Number(c.id) || 0)) + 1 : 1;
     const nuevo = {
       id: nuevoId,

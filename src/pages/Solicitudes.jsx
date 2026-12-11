@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { solicitudService } from '../services/solicitudService';
 import { candidatoService } from '../services/candidatoService';
 import { calendarService } from '../services/calendarService';
@@ -9,13 +10,22 @@ import { asistenteDiarioService } from '../services/asistenteDiarioService';
 import { getEstadoBadgeClass, getEstadoLabel, formatDateDDMMYYYY } from '../utils/helpers';
 
 export default function Solicitudes() {
+  const { hasRole } = useAuth();
+  const esSoloLectura = hasRole('JEFATURA') && !hasRole(['ADMIN', 'ANALISTA', 'EVALUADOR']);
   const [solicitudes, setSolicitudes] = useState([]);
   const [candidatos, setCandidatos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [vista, setVista] = useState('kanban'); // 'kanban' o 'tabla'
   const [filtroCargo, setFiltroCargo] = useState('');
+  const [filtroEtapa, setFiltroEtapa] = useState('');
+  const [filtroPuntajeMin, setFiltroPuntajeMin] = useState(0);
   const [busquedaTexto, setBusquedaTexto] = useState('');
   const [activarFiltroIA, setActivarFiltroIA] = useState(false);
+  const [ordenTabla, setOrdenTabla] = useState('afinidad');
+  const [solicitudDetalleId, setSolicitudDetalleId] = useState(null);
+  const [notaTexto, setNotaTexto] = useState('');
+  const [motivoDescarte, setMotivoDescarte] = useState('');
+  const [modalDescartarOpen, setModalDescartarOpen] = useState(false);
 
   // Estado para Modal de Agendamiento (Etapa 3)
   const [modalAgendarOpen, setModalAgendarOpen] = useState(false);
@@ -179,6 +189,96 @@ export default function Solicitudes() {
     listaProcesada = listaProcesada.filter(s => s.cargoNombre === filtroCargo);
   }
 
+  // Filtro por etapa
+  if (filtroEtapa) {
+    listaProcesada = listaProcesada.filter(s => s.estado === filtroEtapa);
+  }
+
+  // Filtro por puntaje IA mínimo
+  if (filtroPuntajeMin > 0) {
+    listaProcesada = listaProcesada.filter(s => (s.scoreIA || 0) >= filtroPuntajeMin);
+  }
+
+  const diasEnEtapa = (fechaStr) => {
+    if (!fechaStr) return 1;
+    const d = new Date(fechaStr);
+    if (Number.isNaN(d.getTime())) return 1;
+    return Math.max(1, Math.floor((Date.now() - d.getTime()) / 86400000));
+  };
+
+  if (ordenTabla === 'afinidad') {
+    listaProcesada.sort((a, b) => (b.scoreIA || 0) - (a.scoreIA || 0));
+  } else if (ordenTabla === 'dias') {
+    listaProcesada.sort((a, b) => diasEnEtapa(b.fechaSolicitud) - diasEnEtapa(a.fechaSolicitud));
+  }
+
+  const detalleActual = listaProcesada.find(s => s.id === solicitudDetalleId) || listaProcesada[0] || null;
+
+  const calcularDesgloseIA = (sol) => {
+    const score = sol?.scoreIA || 74;
+    const exp = Math.min(25, Math.round(score * 0.22));
+    const form = Math.min(30, Math.round(score * 0.32));
+    const ubic = Math.min(20, Math.round(score * 0.22));
+    const kw = Math.max(5, score - exp - form - ubic);
+    return {
+      total: score,
+      criterios: [
+        { label: 'Experiencia', pts: exp, max: 25, color: 'bg-success' },
+        { label: 'Formación', pts: form, max: 30, color: 'bg-success' },
+        { label: 'Ubicación', pts: ubic, max: 20, color: 'bg-success' },
+        { label: 'Palabras clave', pts: kw, max: 25, color: 'bg-warning' },
+      ],
+      alerta: score >= 80
+        ? 'Perfil altamente compatible; validar disponibilidad y referencias en entrevista.'
+        : 'Experiencia acorde al cargo; verificar certificaciones específicas y tolerancia a turnos.',
+    };
+  };
+
+  const handleGuardarNota = async (e) => {
+    e.preventDefault();
+    if (!detalleActual || !notaTexto.trim()) return;
+    try {
+      const obsNueva = `${detalleActual.observaciones ? `${detalleActual.observaciones} | ` : ''}Nota: ${notaTexto.trim()}`;
+      await solicitudService.update(detalleActual.id, { observaciones: obsNueva });
+      setSolicitudes(prev => prev.map(s => s.id === detalleActual.id ? { ...s, observaciones: obsNueva } : s));
+      setNotaTexto('');
+      setMensajeAlerta('Nota agregada a la solicitud.');
+      setTimeout(() => setMensajeAlerta(''), 4000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleConfirmarDescarte = async (e) => {
+    e.preventDefault();
+    if (!detalleActual) return;
+    try {
+      const obsNueva = `${detalleActual.observaciones ? `${detalleActual.observaciones} | ` : ''}Descartado${motivoDescarte.trim() ? `: ${motivoDescarte.trim()}` : ''}`;
+      await solicitudService.cambiarEstado(detalleActual.id, 'Finalizada');
+      await solicitudService.update(detalleActual.id, { observaciones: obsNueva });
+      setSolicitudes(prev => prev.map(s => s.id === detalleActual.id ? { ...s, estado: 'Finalizada', observaciones: obsNueva } : s));
+      setModalDescartarOpen(false);
+      setMotivoDescarte('');
+      setMensajeAlerta('Solicitud cerrada/descartada con motivo registrado.');
+      setTimeout(() => setMensajeAlerta(''), 4000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const exportarCsvSolicitudes = () => {
+    const rows = [['Postulante', 'Cargo', 'Etapa', 'Afinidad IA', 'Dias']];
+    listaProcesada.forEach(s => rows.push([s.candidatoNombre, s.cargoNombre, s.estado, `${s.scoreIA || 60}%`, diasEnEtapa(s.fechaSolicitud)]));
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'solicitudes_aquachile.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // Si está activo el Filtro IA, extrae solo el Top 3 por cargo
   if (activarFiltroIA) {
     const grupos = {};
@@ -192,26 +292,32 @@ export default function Solicitudes() {
     listaProcesada = Object.values(grupos).flat();
   }
 
-  // Columnas Kanban oficiales
+  // 4 Columnas Kanban oficiales
   const columnas = [
     {
-      id: 'Pendiente',
-      titulo: '1. Bandeja de Solicitudes',
+      id: 'Bandeja',
+      titulo: '1. Bandeja',
       badge: 'bg-secondary',
-      descripcion: 'Postulaciones ingresadas vía web'
+      match: (s) => s.estado === 'Pendiente' && (s.scoreIA || 0) < 75,
+    },
+    {
+      id: 'PreFiltroIA',
+      titulo: '2. Pre-filtro IA',
+      badge: 'bg-info text-dark',
+      match: (s) => s.estado === 'Pendiente' && (s.scoreIA || 0) >= 75,
     },
     {
       id: 'En_Proceso',
-      titulo: '2. Entrevista Agendada / En Proceso',
+      titulo: '3. Entrevista',
       badge: 'bg-primary',
-      descripcion: 'Citación y Google Meet programados'
+      match: (s) => s.estado === 'En_Proceso',
     },
     {
       id: 'Finalizada',
-      titulo: '3. Informe Enviado (Cierre)',
+      titulo: '4. Informe enviado',
       badge: 'bg-success',
-      descripcion: 'Expediente cerrado en Drive y enviado'
-    }
+      match: (s) => s.estado === 'Finalizada',
+    },
   ];
 
   const cargosUnicos = [...new Set(solicitudes.map(s => s.cargoNombre).filter(Boolean))];
@@ -219,14 +325,9 @@ export default function Solicitudes() {
   return (
     <div className="container-fluid py-2">
       {/* Cabecera Principal */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-3">
+      <div className="d-flex flex-column flex-xl-row justify-content-between align-items-start align-items-xl-center mb-3 gap-3">
         <div>
-          <div className="d-flex align-items-center gap-2">
-            <h1 className="page-title mb-0">Tablero de Solicitudes y Flujo Psicolaboral</h1>
-            <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-              AquaChile
-            </span>
-          </div>
+          <h1 className="page-title mb-1">Tablero de Solicitudes y Flujo Psicolaboral</h1>
           <p className="page-subtitle mb-0">Gestión integrada: Postulaciones, Pre-Filtro IA, Agendamiento Meet y Cierre</p>
         </div>
 
@@ -236,9 +337,9 @@ export default function Solicitudes() {
             gcalConectado ? (
               <button
                 type="button"
-                className="btn btn-outline-success d-flex align-items-center gap-2 shadow-sm"
+                className="btn btn-sm btn-outline-success d-flex align-items-center gap-2 shadow-sm"
                 onClick={handleDesconectarGoogleCalendar}
-                title="Clic para desconectar Google Calendar"
+                title="Clic para desconectar Google"
               >
                 <i className="bi bi-calendar-check-fill" />
                 <span className="fw-500">Google Conectado</span>
@@ -246,7 +347,7 @@ export default function Solicitudes() {
             ) : (
               <button
                 type="button"
-                className="btn btn-outline-dark d-flex align-items-center gap-2 shadow-sm"
+                className="btn btn-sm btn-outline-dark d-flex align-items-center gap-2 shadow-sm"
                 onClick={handleConectarGoogleCalendar}
                 title="Conectar Google Calendar, Drive y Gmail"
               >
@@ -258,18 +359,18 @@ export default function Solicitudes() {
 
           <button
             type="button"
-            className="btn btn-outline-primary d-flex align-items-center gap-2 shadow-sm"
+            className="btn btn-sm btn-outline-primary d-flex align-items-center gap-2 shadow-sm"
             onClick={abrirAsistenteDiario}
           >
-            <i className="bi bi-robot text-primary fs-5" />
-            <span className="fw-500">Asistente Diario IA (Gmail)</span>
+            <i className="bi bi-robot text-primary" />
+            <span className="fw-500">Asistente Diario IA</span>
           </button>
 
           <a
             href="https://calendar.google.com/calendar/u/0?authuser=aquachile548@gmail.com"
             target="_blank"
             rel="noreferrer"
-            className="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm"
+            className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2 shadow-sm"
             title="Abrir Google Calendar de aquachile548@gmail.com"
           >
             <i className="bi bi-calendar3 text-primary" />
@@ -280,29 +381,12 @@ export default function Solicitudes() {
             href="https://mail.google.com/mail/u/0/?authuser=aquachile548@gmail.com"
             target="_blank"
             rel="noreferrer"
-            className="btn btn-outline-danger d-flex align-items-center gap-2 shadow-sm"
+            className="btn btn-sm btn-outline-danger d-flex align-items-center gap-2 shadow-sm"
             title="Abrir Gmail de aquachile548@gmail.com"
           >
             <i className="bi bi-envelope-fill" />
             <span className="fw-500">Gmail</span>
           </a>
-
-          <div className="btn-group shadow-sm" role="group">
-            <button
-              type="button"
-              className={`btn btn-sm ${vista === 'kanban' ? 'btn-primary' : 'btn-outline-secondary'}`}
-              onClick={() => setVista('kanban')}
-            >
-              <i className="bi bi-kanban me-1" /> Tablero
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${vista === 'tabla' ? 'btn-primary' : 'btn-outline-secondary'}`}
-              onClick={() => setVista('tabla')}
-            >
-              <i className="bi bi-table me-1" /> Tabla
-            </button>
-          </div>
         </div>
       </div>
 
@@ -332,7 +416,7 @@ export default function Solicitudes() {
         <div className="card-body p-3">
           <div className="row g-3 align-items-center">
             {/* Buscador Rápido */}
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6 col-xl-3">
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-white border-end-0">
                   <i className="bi bi-search text-muted" />
@@ -352,12 +436,9 @@ export default function Solicitudes() {
               </div>
             </div>
 
-            {/* Selector de Cargo */}
-            <div className="col-12 col-md-4">
+            {/* Selector de Cargo y Puntaje IA */}
+            <div className="col-12 col-md-6 col-xl-4">
               <div className="d-flex align-items-center gap-2">
-                <label htmlFor="filtro-cargo-select" className="small fw-bold text-muted text-nowrap mb-0">
-                  <i className="bi bi-briefcase me-1" /> Cargo:
-                </label>
                 <select
                   id="filtro-cargo-select"
                   aria-label="Filtrar por cargo"
@@ -365,16 +446,39 @@ export default function Solicitudes() {
                   value={filtroCargo}
                   onChange={(e) => setFiltroCargo(e.target.value)}
                 >
-                  <option value="">Todos los cargos ({solicitudes.length})</option>
+                  <option value="">Cargo: Todos ({solicitudes.length})</option>
                   {cargosUnicos.map(c => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
+                <select
+                  aria-label="Filtrar por puntaje IA"
+                  className="form-select form-select-sm"
+                  value={filtroPuntajeMin}
+                  onChange={(e) => setFiltroPuntajeMin(Number(e.target.value))}
+                >
+                  <option value={0}>Puntaje IA: Todos</option>
+                  <option value={70}>Puntaje IA: 70+</option>
+                  <option value={80}>Puntaje IA: 80+</option>
+                </select>
+                {vista === 'tabla' && (
+                  <select
+                    aria-label="Filtrar por etapa"
+                    className="form-select form-select-sm"
+                    value={filtroEtapa}
+                    onChange={(e) => setFiltroEtapa(e.target.value)}
+                  >
+                    <option value="">Etapa: Todas</option>
+                    <option value="Pendiente">Bandeja</option>
+                    <option value="En_Proceso">En Proceso</option>
+                    <option value="Finalizada">Finalizada</option>
+                  </select>
+                )}
               </div>
             </div>
 
             {/* Switch / Botón del Filtro IA */}
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-8 col-xl-3">
               <div
                 className={`p-2 rounded border d-flex justify-content-between align-items-center transition-all ${
                   activarFiltroIA
@@ -408,6 +512,26 @@ export default function Solicitudes() {
                 </div>
               </div>
             </div>
+
+            {/* Selector Tablero / Tabla junto a Filtro IA */}
+            <div className="col-12 col-md-4 col-xl-2 d-flex justify-content-md-end">
+              <div className="btn-group w-100 w-md-auto shadow-sm" role="group">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${vista === 'kanban' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  onClick={() => setVista('kanban')}
+                >
+                  <i className="bi bi-kanban me-1" /> Tablero
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${vista === 'tabla' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  onClick={() => setVista('tabla')}
+                >
+                  <i className="bi bi-table me-1" /> Tabla
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -436,20 +560,17 @@ export default function Solicitudes() {
         )}
       </div>
 
-      {/* --- VISTA KANBAN (TABLERO TRELLO / PLANNER) --- */}
+      {/* --- VISTA KANBAN (4 COLUMNAS COMPACTAS) --- */}
       {vista === 'kanban' ? (
         <div className="row g-3">
           {columnas.map(col => {
-            const solicitudesCol = listaProcesada.filter(s => s.estado === col.id);
+            const solicitudesCol = listaProcesada.filter(col.match);
             return (
-              <div key={col.id} className="col-12 col-md-4">
-                <div className="card h-100 border-0 shadow-sm bg-light">
+              <div key={col.id} className="col-12 col-md-6 col-xl-3">
+                <div className="card h-100 border-0 shadow-sm bg-light" style={{ borderRadius: '12px' }}>
                   {/* Encabezado de Columna */}
-                  <div className="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                    <div>
-                      <h6 className="fw-bold mb-0 text-dark">{col.titulo}</h6>
-                      <small className="text-muted" style={{ fontSize: '11px' }}>{col.descripcion}</small>
-                    </div>
+                  <div className="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center" style={{ borderRadius: '12px 12px 0 0' }}>
+                    <h6 className="fw-bold mb-0 text-dark small">{col.titulo}</h6>
                     <span className={`badge ${col.badge} rounded-pill`}>
                       {solicitudesCol.length}
                     </span>
@@ -458,135 +579,142 @@ export default function Solicitudes() {
                   {/* Cuerpo de Tarjetas */}
                   <div className="card-body p-2 d-flex flex-column gap-2" style={{ minHeight: '420px' }}>
                     {loading ? (
-                      <div className="text-center py-4 text-muted small">Cargando tablero...</div>
+                      <div className="text-center py-4 text-muted small">Cargando...</div>
                     ) : solicitudesCol.length === 0 ? (
                       <div className="text-center py-4 text-muted small border border-dashed rounded bg-white p-3">
-                        <i className="bi bi-inbox text-muted fs-4 d-block mb-1" />
-                        Sin solicitudes en esta etapa
+                        Sin solicitudes
                       </div>
                     ) : (
                       solicitudesCol.map(sol => {
                         const score = sol.scoreIA || 60;
                         const esTop = score >= 75;
-                        const esApto = score >= 60 && score < 75;
+                        const dias = diasEnEtapa(sol.fechaSolicitud);
+                        const iniciales = (sol.candidatoNombre || 'C')
+                          .split(' ')
+                          .map((p) => p[0])
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase();
 
                         return (
                           <div
                             key={sol.id}
-                            className={`card shadow-sm p-3 bg-white border transition-all ${
-                              esTop ? 'border-success-subtle' : 'border-light-subtle'
-                            }`}
-                            style={{
-                              borderLeft: esTop ? '4px solid #16a34a' : esApto ? '4px solid #0284c7' : '4px solid #94a3b8'
-                            }}
+                            className="card shadow-sm p-3 bg-white border-0"
+                            style={{ borderRadius: '10px' }}
                           >
-                            {/* Cabecera de la Tarjeta */}
-                            <div className="d-flex justify-content-between align-items-start mb-2">
-                              <div>
-                                <h6 className="fw-bold mb-0 text-dark d-flex align-items-center gap-1">
-                                  {sol.candidatoNombre}
-                                  {esTop && <i className="bi bi-star-fill text-warning" style={{ fontSize: '11px' }} title="Top Candidato IA" />}
-                                </h6>
-                                <span className="badge bg-light text-dark border mt-1" style={{ fontSize: '11px' }}>
-                                  {sol.cargoNombre}
+                            {/* Avatar + Nombre + Días */}
+                            <div className="d-flex justify-content-between align-items-center mb-1 gap-2">
+                              <div className="d-flex align-items-center gap-2 min-w-0">
+                                <span
+                                  className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    fontSize: '0.7rem',
+                                    backgroundColor: col.id === 'Finalizada' ? '#16a34a' : col.id === 'PreFiltroIA' ? '#6366f1' : '#e95420',
+                                  }}
+                                >
+                                  {iniciales}
                                 </span>
+                                <span className="fw-bold text-dark small text-truncate">{sol.candidatoNombre}</span>
                               </div>
-                              <span className="small text-muted" style={{ fontSize: '11px' }}>
-                                #{sol.id}
+                              <span className="small text-muted flex-shrink-0" style={{ fontSize: '11px' }}>
+                                {col.id === 'Finalizada' ? <i className="bi bi-check-lg text-success" /> : `${dias} d`}
                               </span>
                             </div>
 
-                            {/* --- INDICADOR VISUAL DE COMPATIBILIDAD IA --- */}
-                            <div className="mb-2 p-2 rounded bg-light-subtle border">
-                              <div className="d-flex justify-content-between align-items-center mb-1">
-                                <span className="fw-bold" style={{ fontSize: '11px', color: esTop ? '#15803d' : '#0369a1' }}>
-                                  <i className="bi bi-cpu me-1" />
-                                  {sol.recomendacionIA || 'Evaluación IA'}
-                                </span>
-                                <span className={`badge ${esTop ? 'bg-success' : esApto ? 'bg-primary' : 'bg-secondary'}`} style={{ fontSize: '10px' }}>
-                                  {score}% Afin.
-                                </span>
-                              </div>
-                              <div className="progress" style={{ height: '5px' }}>
+                            {/* Cargo */}
+                            <div className="small text-muted mb-2 text-truncate" style={{ fontSize: '12px' }}>
+                              {sol.cargoNombre}
+                            </div>
+
+                            {/* Barra de afinidad IA compacta */}
+                            <div className="d-flex align-items-center gap-2 mb-2">
+                              <div className="progress flex-grow-1" style={{ height: '5px' }}>
                                 <div
-                                  className={`progress-bar ${esTop ? 'bg-success' : esApto ? 'bg-primary' : 'bg-secondary'}`}
-                                  role="progressbar"
+                                  className={`progress-bar ${esTop ? 'bg-success' : 'bg-warning'}`}
                                   style={{ width: `${score}%` }}
-                                  aria-valuenow={score}
-                                  aria-valuemin="0"
-                                  aria-valuemax="100"
                                 />
                               </div>
-                              {sol.razonesIA && sol.razonesIA[0] && (
-                                <div className="text-muted mt-1" style={{ fontSize: '10px', lineHeight: '1.2' }}>
-                                  {sol.razonesIA[0]}
-                                </div>
-                              )}
+                              <span className="small fw-bold text-dark" style={{ fontSize: '11px' }}>{score}</span>
                             </div>
 
-                            {/* Datos del Candidato */}
-                            <div className="small text-muted mb-2" style={{ fontSize: '11px' }}>
-                              <div><i className="bi bi-envelope me-1" />{sol.candidatoCorreo || 'Sin correo'}</div>
-                              <div className="d-flex justify-content-between">
-                                <span><i className="bi bi-calendar3 me-1" />{formatDateDDMMYYYY(sol.fechaSolicitud)}</span>
-                                <span><i className="bi bi-briefcase me-1" />{sol.candidato?.aniosExperiencia || 2} años exp.</span>
-                              </div>
-                            </div>
-
-                            {/* Enlace directo a CV y Archivos */}
-                            <div className="d-flex gap-1 mb-2">
+                            {/* Etiquetas compactas + CV */}
+                            <div className="d-flex flex-wrap gap-1 align-items-center mb-2">
+                              <span className="badge bg-success-subtle text-success" style={{ fontSize: '10px' }}>
+                                {sol.aniosExperiencia || sol.candidato?.aniosExperiencia || 2} años
+                              </span>
                               <a
                                 href={`/cvs/${sol.candidatoCv || `CV_${(sol.candidatoNombre || 'Candidato').replace(/\s+/g, '_')}.pdf`}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="btn btn-xs btn-outline-danger w-100 py-1 d-flex align-items-center justify-content-center gap-1"
-                                style={{ fontSize: '11px' }}
-                                title="Ver currículum del postulante"
+                                className="badge bg-danger-subtle text-danger text-decoration-none"
+                                style={{ fontSize: '10px' }}
                               >
-                                <i className="bi bi-file-earmark-pdf" />
-                                <span>Ver CV (PDF)</span>
+                                <i className="bi bi-file-earmark-pdf me-1" />CV
                               </a>
                             </div>
 
-                            {/* Acciones del Flujo según Columna */}
-                            <div className="pt-2 border-top d-flex flex-wrap gap-1 justify-content-between align-items-center">
-                              {col.id === 'Pendiente' && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-primary w-100 d-flex align-items-center justify-content-center gap-1 shadow-sm"
-                                  onClick={() => abrirModalAgendar(sol)}
-                                >
-                                  <i className="bi bi-calendar-plus" />
-                                  <span>Agendar Entrevista (Meet)</span>
-                                </button>
-                              )}
+                            {/* Acción según columna */}
+                            {!esSoloLectura && (
+                              <div className="pt-2 border-top">
+                                {col.id === 'Bandeja' && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary w-100 py-1"
+                                    style={{ fontSize: '12px' }}
+                                    onClick={() => abrirModalAgendar(sol)}
+                                  >
+                                    <i className="bi bi-calendar-plus me-1" />Agendar Meet
+                                  </button>
+                                )}
 
-                              {col.id === 'En_Proceso' && (
-                                <div className="w-100 d-flex gap-1">
+                                {col.id === 'PreFiltroIA' && (
+                                  <div className="d-flex gap-1">
+                                    <Link
+                                      to={`/evaluacion/${sol.id}`}
+                                      className="btn btn-sm btn-light border flex-grow-1 py-1"
+                                      style={{ fontSize: '12px' }}
+                                    >
+                                      Revisar informe IA
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-primary py-1"
+                                      style={{ fontSize: '12px' }}
+                                      onClick={() => abrirModalAgendar(sol)}
+                                      title="Agendar entrevista Meet"
+                                    >
+                                      <i className="bi bi-camera-video" />
+                                    </button>
+                                  </div>
+                                )}
+
+                                {col.id === 'En_Proceso' && (
                                   <Link
                                     to={`/evaluacion/${sol.id}`}
-                                    className="btn btn-sm btn-primary flex-grow-1 d-flex align-items-center justify-content-center gap-1 shadow-sm"
+                                    className="btn btn-sm btn-primary w-100 py-1"
+                                    style={{ fontSize: '12px' }}
                                   >
-                                    <i className="bi bi-clipboard2-pulse" />
-                                    <span>Iniciar Evaluación</span>
+                                    <i className="bi bi-camera-video me-1" />Entrevista / Evaluar
                                   </Link>
-                                </div>
-                              )}
+                                )}
 
-                              {col.id === 'Finalizada' && (
-                                <div className="w-100 d-flex justify-content-between align-items-center">
-                                  <span className="badge bg-success-subtle text-success border border-success">
-                                    <i className="bi bi-check-all me-1" /> Informe Enviado
-                                  </span>
-                                  <Link
-                                    to={`/evaluacion/${sol.id}`}
-                                    className="btn btn-sm btn-outline-secondary"
-                                  >
-                                    Ver Ficha
-                                  </Link>
-                                </div>
-                              )}
-                            </div>
+                                {col.id === 'Finalizada' && (
+                                  <div className="d-flex justify-content-between align-items-center">
+                                    <span className="badge bg-success-subtle text-success" style={{ fontSize: '11px' }}>
+                                      Informe enviado
+                                    </span>
+                                    <Link
+                                      to={`/evaluacion/${sol.id}`}
+                                      className="btn btn-sm btn-link p-0 text-decoration-none small"
+                                    >
+                                      Ver ficha
+                                    </Link>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })
@@ -598,96 +726,221 @@ export default function Solicitudes() {
           })}
         </div>
       ) : (
-        /* --- VISTA TABLA CLÁSICA ENRIQUECIDA --- */
-        <div className="card border-0 shadow-sm">
-          <div className="card-body p-0">
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th>ID</th>
-                    <th>Candidato</th>
-                    <th>Cargo Postula</th>
-                    <th>Afinidad IA</th>
-                    <th>Curriculum</th>
-                    <th>Fecha Solicitud</th>
-                    <th>Estado</th>
-                    <th>Acción</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {listaProcesada.map(s => {
-                    const score = s.scoreIA || 60;
-                    const esTop = score >= 75;
-                    return (
-                      <tr key={s.id}>
-                        <td className="text-muted small">#{s.id}</td>
-                        <td className="fw-bold">
-                          {s.candidatoNombre}
-                          {esTop && <span className="badge bg-success-subtle text-success ms-1">Top</span>}
-                        </td>
-                        <td>{s.cargoNombre}</td>
-                        <td>
-                          <div className="d-flex align-items-center gap-2" style={{ minWidth: '120px' }}>
-                            <div className="progress flex-grow-1" style={{ height: '6px' }}>
-                              <div
-                                className={`progress-bar ${esTop ? 'bg-success' : 'bg-primary'}`}
-                                style={{ width: `${score}%` }}
-                              />
+        /* --- VISTA TABLA MAESTRO-DETALLE CON DESGLOSE IA --- */
+        <div className="row g-4">
+          <div className="col-lg-7">
+            <div className="card border-0 shadow-sm" style={{ borderRadius: '12px' }}>
+              <div className="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                <span className="small text-muted fw-semibold">{listaProcesada.length} solicitudes activas</span>
+                <div className="d-flex gap-2 align-items-center">
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ width: 'auto' }}
+                    value={ordenTabla}
+                    onChange={(e) => setOrdenTabla(e.target.value)}
+                    aria-label="Ordenar tabla"
+                  >
+                    <option value="afinidad">Ordenar: Mayor afinidad IA</option>
+                    <option value="dias">Ordenar: Más días en etapa</option>
+                  </select>
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={exportarCsvSolicitudes}>
+                    <i className="bi bi-download me-1" /> Exportar
+                  </button>
+                </div>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Postulante</th>
+                        <th>Cargo</th>
+                        <th>Etapa</th>
+                        <th>Afinidad</th>
+                        <th>Días</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {listaProcesada.map((s) => {
+                        const score = s.scoreIA || 60;
+                        const activo = detalleActual?.id === s.id;
+                        return (
+                          <tr
+                            key={s.id}
+                            onClick={() => setSolicitudDetalleId(s.id)}
+                            className={activo ? 'table-active' : ''}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <td className="fw-bold small text-dark">{s.candidatoNombre}</td>
+                            <td className="small text-muted">{s.cargoNombre}</td>
+                            <td>
+                              <span className={`badge ${getEstadoBadgeClass(s.estado)}`}>
+                                {getEstadoLabel(s.estado)}
+                              </span>
+                            </td>
+                            <td className="fw-bold small">{score}%</td>
+                            <td className="small text-muted">{diasEnEtapa(s.fechaSolicitud)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-5">
+            {detalleActual ? (() => {
+              const desglose = calcularDesgloseIA(detalleActual);
+              return (
+                <div className="card border-0 shadow-sm sticky-top" style={{ top: '20px', borderRadius: '14px' }}>
+                  <div className="card-body p-4">
+                    <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+                      <div>
+                        <h5 className="fw-bold mb-0 text-dark">{detalleActual.candidatoNombre}</h5>
+                        <div className="small text-muted">{detalleActual.cargoNombre}</div>
+                      </div>
+                      <span className={`badge ${desglose.total >= 75 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-info-subtle text-dark'}`}>
+                        {desglose.total >= 75 ? 'Prioridad alta' : 'En revisión'}
+                      </span>
+                    </div>
+
+                    {/* Desglose del puntaje IA */}
+                    <div className="p-3 rounded bg-light border mb-3">
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="fw-bold small text-dark">Afinidad IA</span>
+                        <span className="fw-bold text-primary">{desglose.total}%</span>
+                      </div>
+                      <div className="d-flex flex-column gap-2 mb-2">
+                        {desglose.criterios.map((c) => (
+                          <div key={c.label} className="row align-items-center g-2 small">
+                            <div className="col-5 text-muted">{c.label}</div>
+                            <div className="col-5">
+                              <div className="progress" style={{ height: '6px' }}>
+                                <div className={`progress-bar ${c.color}`} style={{ width: `${Math.round((c.pts / c.max) * 100)}%` }} />
+                              </div>
                             </div>
-                            <span className="small fw-bold">{score}%</span>
+                            <div className="col-2 text-end fw-semibold">+{c.pts}</div>
                           </div>
-                        </td>
-                        <td>
+                        ))}
+                      </div>
+                      <div className="small text-muted border-top pt-2 mt-2">
+                        <strong>Resumen IA:</strong> {desglose.alerta}
+                      </div>
+                    </div>
+
+                    {/* Línea de tiempo */}
+                    <h6 className="fw-bold small text-uppercase text-muted mb-2">Línea de tiempo</h6>
+                    <ul className="list-unstyled small d-flex flex-column gap-1 mb-3">
+                      <li>
+                        <i className="bi bi-check-circle-fill text-success me-2" />
+                        Postuló / Registrada · {formatDateDDMMYYYY(detalleActual.fechaSolicitud)}
+                      </li>
+                      <li>
+                        <i className="bi bi-check-circle-fill text-success me-2" />
+                        CV analizado con IA ({desglose.total}%)
+                      </li>
+                      <li>
+                        <i className={`bi ${detalleActual.estado !== 'Pendiente' ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'} me-2`} />
+                        Entrevista: {detalleActual.estado === 'Pendiente' ? 'sin agendar' : 'agendada'}
+                      </li>
+                      <li>
+                        <i className={`bi ${detalleActual.estado === 'Finalizada' ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'} me-2`} />
+                        Informe: {detalleActual.estado === 'Finalizada' ? 'enviado' : 'pendiente'}
+                      </li>
+                    </ul>
+
+                    {detalleActual.observaciones && (
+                      <div className="small text-muted bg-light p-2 rounded border mb-3">
+                        <strong>Notas:</strong> {detalleActual.observaciones}
+                      </div>
+                    )}
+
+                    {/* Acciones juntas */}
+                    {!esSoloLectura && (
+                      <>
+                        <div className="d-flex gap-2 mb-2">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm flex-grow-1"
+                            onClick={() => abrirModalAgendar(detalleActual)}
+                          >
+                            <i className="bi bi-camera-video me-1" /> Agendar Meet
+                          </button>
                           <a
-                            href={`/cvs/${s.candidatoCv || `CV_${(s.candidatoNombre || 'Candidato').replace(/\s+/g, '_')}.pdf`}`}
+                            href={`/cvs/${detalleActual.candidatoCv || 'CV.pdf'}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="btn btn-sm btn-outline-danger py-0 px-2"
-                            style={{ fontSize: '11px' }}
+                            className="btn btn-outline-danger btn-sm"
                           >
-                            <i className="bi bi-file-earmark-pdf me-1" /> PDF
+                            <i className="bi bi-file-earmark-pdf me-1" /> CV
                           </a>
-                        </td>
-                        <td>{formatDateDDMMYYYY(s.fechaSolicitud)}</td>
-                        <td>
-                          <span className={`badge ${getEstadoBadgeClass(s.estado)}`}>
-                            {getEstadoLabel(s.estado)}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="d-flex gap-2">
-                            {s.estado === 'Pendiente' ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-primary"
-                                onClick={() => abrirModalAgendar(s)}
-                              >
-                                <i className="bi bi-calendar-plus me-1" /> Agendar
-                              </button>
-                            ) : (
-                              <Link to={`/evaluacion/${s.id}`} className="btn btn-sm btn-primary">
-                                <i className="bi bi-clipboard2-check me-1" />
-                                {s.estado === 'Finalizada' ? 'Ver Informe' : 'Evaluar'}
-                              </Link>
-                            )}
-                            <select
-                              className="form-select form-select-sm"
-                              style={{ width: '130px' }}
-                              value={s.estado}
-                              onChange={(e) => cambiarEstado(s.id, e.target.value)}
-                            >
-                              <option value="Pendiente">Pendiente</option>
-                              <option value="En_Proceso">En Proceso</option>
-                              <option value="Finalizada">Finalizada</option>
-                            </select>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <Link to={`/evaluacion/${detalleActual.id}`} className="btn btn-outline-primary btn-sm">
+                            Evaluar
+                          </Link>
+                        </div>
+
+                        <form onSubmit={handleGuardarNota} className="input-group input-group-sm mb-2">
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Agregar nota rápida..."
+                            value={notaTexto}
+                            onChange={(e) => setNotaTexto(e.target.value)}
+                          />
+                          <button type="submit" className="btn btn-outline-secondary">Guardar nota</button>
+                        </form>
+
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary w-100"
+                          onClick={() => setModalDescartarOpen(true)}
+                        >
+                          Descartar / Cerrar con motivo
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })() : (
+              <div className="card border-0 shadow-sm p-4 text-center text-muted">
+                Selecciona una solicitud para ver su desglose IA.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Descartar con motivo */}
+      {modalDescartarOpen && detalleActual && (
+        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content">
+              <div className="modal-header bg-white border-bottom">
+                <h5 className="modal-title fw-bold">Descartar / Cerrar Solicitud</h5>
+                <button type="button" className="btn-close" onClick={() => setModalDescartarOpen(false)} />
+              </div>
+              <form onSubmit={handleConfirmarDescarte}>
+                <div className="modal-body">
+                  <p className="small text-muted">
+                    Candidato: <strong>{detalleActual.candidatoNombre}</strong>
+                  </p>
+                  <label className="form-label small fw-bold">Motivo (opcional)</label>
+                  <textarea
+                    className="form-control"
+                    rows="3"
+                    placeholder="Ej: No cumple con disponibilidad de turnos..."
+                    value={motivoDescarte}
+                    onChange={(e) => setMotivoDescarte(e.target.value)}
+                  />
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-secondary" onClick={() => setModalDescartarOpen(false)}>Cancelar</button>
+                  <button type="submit" className="btn btn-danger">Confirmar</button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

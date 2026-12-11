@@ -40,6 +40,17 @@ async function main() {
     },
   });
 
+  await prisma.usuario.upsert({
+    where: { email: 'jefatura@aquachile-demo.cl' },
+    update: {},
+    create: {
+      nombre: 'Marcela Vera (Jefatura Área)',
+      email: 'jefatura@aquachile-demo.cl',
+      passwordHash,
+      rol: 'JEFATURA',
+    },
+  });
+
   const famOperaciones = await prisma.familiaCargo.upsert({
     where: { nombre: 'Operaciones Acuícolas' },
     update: {},

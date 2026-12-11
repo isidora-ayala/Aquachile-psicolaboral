@@ -12,6 +12,7 @@ enum RolUsuario {
   ADMIN
   ANALISTA
   EVALUADOR
+  JEFATURA
 }
 
 enum ModalidadOferta {

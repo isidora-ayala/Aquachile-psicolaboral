@@ -6,6 +6,13 @@ import { resendService } from '../../services/resendService';
 import { cargos as mockCargos, familiasCargo as mockFamilias } from '../../data/mock';
 import { cloudStorageService } from '../../services/cloudStorageService';
 import { apiClient, getStoredToken } from '../../services/apiClient';
+import {
+  TELEFONO_CHILE_PREFIJO,
+  formatearRut,
+  validarRutChileno,
+  formatearTelefonoChile,
+  validarTelefonoChile,
+} from '../../utils/helpers';
 
 function FormularioCandidato({ onSuccess }) {
   const [cargos, setCargos] = useState(mockCargos);
@@ -14,7 +21,7 @@ function FormularioCandidato({ onSuccess }) {
     nombre: '',
     rut: '',
     correo: '',
-    telefono: '',
+    telefono: TELEFONO_CHILE_PREFIJO,
     familiaCargoId: '',
     cargoId: '',
     aniosExperiencia: 2,
@@ -22,6 +29,7 @@ function FormularioCandidato({ onSuccess }) {
   });
   const [loading, setLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [errorForm, setErrorForm] = useState('');
   const [infoPostulacion, setInfoPostulacion] = useState(null);
 
   useEffect(() => {
@@ -60,8 +68,13 @@ function FormularioCandidato({ onSuccess }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    setErrorForm('');
     if (name === 'familiaCargoId') {
       setFormData(prev => ({ ...prev, familiaCargoId: value, cargoId: '' }));
+    } else if (name === 'rut') {
+      setFormData(prev => ({ ...prev, rut: formatearRut(value) }));
+    } else if (name === 'telefono') {
+      setFormData(prev => ({ ...prev, telefono: formatearTelefonoChile(value) }));
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
     }
@@ -72,8 +85,24 @@ function FormularioCandidato({ onSuccess }) {
     setFormData(prev => ({ ...prev, cvFile: file }));
   };
 
+  const rutTieneLargo = formData.rut.replace(/[^0-9kK]/g, '').length >= 8;
+  const rutEsValido = validarRutChileno(formData.rut);
+  const telefonoEsValido = validarTelefonoChile(formData.telefono);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorForm('');
+
+    if (!validarRutChileno(formData.rut)) {
+      setErrorForm('El RUT ingresado no es válido. Verifica los dígitos y el dígito verificador.');
+      return;
+    }
+
+    if (!validarTelefonoChile(formData.telefono)) {
+      setErrorForm('El teléfono debe tener 8 dígitos después de +56 9 (ej: +56 9 8603 1847).');
+      return;
+    }
+
     setLoading(true);
     try {
       const cargoSeleccionado = cargos.find(c => c.id === Number(formData.cargoId));
@@ -138,7 +167,7 @@ function FormularioCandidato({ onSuccess }) {
         nombre: '',
         rut: '',
         correo: '',
-        telefono: '',
+        telefono: TELEFONO_CHILE_PREFIJO,
         familiaCargoId: '',
         cargoId: '',
         aniosExperiencia: 2,
@@ -147,7 +176,7 @@ function FormularioCandidato({ onSuccess }) {
       if (onSuccess) onSuccess();
     } catch (err) {
       console.error('Error al registrar postulación y ejecutar Etapa 1:', err);
-      alert(err?.message || 'No se pudo registrar el candidato. Verifica que el RUT no esté duplicado.');
+      setErrorForm(err?.message || 'No se pudo registrar el candidato. Verifica que no esté duplicado.');
     } finally {
       setLoading(false);
     }
@@ -204,6 +233,13 @@ function FormularioCandidato({ onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {errorForm && (
+        <div className="alert alert-danger py-2 px-3 small mb-0" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2" />
+          {errorForm}
+        </div>
+      )}
+
       {/* Nombre */}
       <div>
         <label className="form-label" htmlFor="nombre">Nombre Completo</label>
@@ -226,13 +262,18 @@ function FormularioCandidato({ onSuccess }) {
           type="text"
           id="rut"
           name="rut"
-          className="form-control"
+          className={`form-control ${rutTieneLargo ? (rutEsValido ? 'is-valid' : 'is-invalid') : ''}`}
           value={formData.rut}
           onChange={handleChange}
-          placeholder="Ej: 18.234.567-8"
-          minLength={7}
+          placeholder="Ej: 21.996.224-k"
+          maxLength={12}
           required
         />
+        {rutTieneLargo && (
+          <div className={rutEsValido ? 'valid-feedback d-block' : 'invalid-feedback d-block'}>
+            {rutEsValido ? 'RUT chileno válido' : 'RUT inválido (revisa el dígito verificador)'}
+          </div>
+        )}
       </div>
 
       {/* Correo */}
@@ -257,12 +298,14 @@ function FormularioCandidato({ onSuccess }) {
           type="tel"
           id="telefono"
           name="telefono"
-          className="form-control"
+          className={`form-control ${formData.telefono.length > TELEFONO_CHILE_PREFIJO.length ? (telefonoEsValido ? 'is-valid' : 'is-invalid') : ''}`}
           value={formData.telefono}
           onChange={handleChange}
-          placeholder="+56 9 XXXX XXXX"
+          placeholder="+56 9 8603 1847"
+          maxLength={15}
           required
         />
+        <small className="text-muted">Formato automático: +56 9 XXXX XXXX</small>
       </div>
 
       {/* Años de Experiencia */}
